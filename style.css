@@ -321,3 +321,8 @@ button.lien:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
 .journal li{display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 12px;padding:8px 0;border-bottom:1px solid var(--line)}
 @media(max-width:700px){.journal li{grid-template-columns:minmax(0,1fr)}}
 .el .tag.enl{justify-self:start}
+.alerte{padding:14px 18px;border-radius:12px;background:var(--rfond);border-left:5px solid var(--red)}
+.alerte p{margin:0}
+.decompte{display:grid;justify-items:center;gap:16px;padding:56px 16px;text-align:center}
+.decompte b{font:700 104px/1 "Familjen Grotesk",sans-serif;color:var(--pen)}
+.decompte p{margin:0;font-size:21px;font-weight:700}
