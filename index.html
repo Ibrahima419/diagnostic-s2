@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d2896">
+<title>Diagnostic Première S2</title>
+<meta name="claude:search" content="Site de diagnostic scolaire en maths, physique et chimie, de la seconde S à la fin de la première S2 (programme du Sénégal). L’élève passe des QCM, rédige des questions de cours et traite des sujets et des compositions chronométrés. Les cours sont des leçons illustrées avec des expériences à manipuler, des quiz en cartes et des vidéos (Yvan Monka en maths, Paul Olivier en physique-chimie). Le professeur, derrière un code, corrige avec un barème et obtient un bilan par chapitre et un programme de révision. Style cahier d’écolier, encre bleue et marge rouge.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Familjen+Grotesk:wght@600;700&family=Caveat:wght@700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#app">Aller au contenu</a>
+<header class="top">
+ <div class="w">
+  <a class="brand" href="#accueil" aria-label="Diagnostic Première S2, accueil">
+   <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect x="5" y="3" width="22" height="26" rx="3" fill="#fff"/><path d="M10 3v26" stroke="#e2304b" stroke-width="2"/><path d="M13 10h10M13 15h10M13 20h7" stroke="#1d2896" stroke-width="2" stroke-linecap="round"/></svg>
+   <span>Diagnostic <b>S2</b></span>
+  </a>
+  <nav aria-label="Rubriques">
+   <a href="#accueil"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><span>Accueil</span></a>
+   <a href="#tests"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 9l2 2 4-4M8 16h8"/></svg><span>QCM</span></a>
+   <a href="#questions"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg><span class="l">Questions de cours</span><span class="c">Questions</span></a>
+   <a href="#sujets"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>Sujets</span></a>
+   <a href="#cours"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1z"/><path d="M12 6v14"/></svg><span>Cours</span></a>
+   <a href="#prof" class="np"><span>Espace prof</span></a>
+  </nav>
+ </div>
+</header>
+<main id="app" tabindex="-1">
+ <div class="w band"><h1>Diagnostic Première S2</h1><p>Chargement…</p></div>
+</main>
+<footer class="foot">
+ <div class="w row sp">
+  <p>Programme de seconde S et de première S2, Sénégal.</p>
+  <a class="mut" href="#prof">Espace prof</a>
+ </div>
+</footer>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="pill" hidden></div>
+<script src="config.js"></script>
+<script src="data.js"></script>
+<script src="lecons.js"></script>
+<script src="widgets.js"></script>
+<script src="videos.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
