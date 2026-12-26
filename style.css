@@ -326,3 +326,33 @@ button.lien:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
 .decompte{display:grid;justify-items:center;gap:16px;padding:56px 16px;text-align:center}
 .decompte b{font:700 104px/1 "Familjen Grotesk",sans-serif;color:var(--pen)}
 .decompte p{margin:0;font-size:21px;font-weight:700}
+.tag.piege{border:1.5px solid var(--red);color:var(--red);background:var(--rfond);font-size:13px;vertical-align:3px}
+.qpq{font-weight:700;color:var(--red)}
+.exo{display:grid;gap:12px;padding:clamp(18px,3vw,26px);border:2px solid var(--line);border-radius:16px;background:var(--paper)}
+.exo h3{font-size:20px}
+.exq{display:grid;gap:6px}.exq p{margin:0}
+.exind{margin:0;padding:12px 16px;border-radius:10px;background:var(--field)}
+.excor{display:grid;gap:12px;animation:monte .3s ease-out}
+.excor h4{margin:0;font-size:17px;color:var(--vert)}
+.excor ol{list-style:none;padding:0;margin:0;display:grid;gap:10px;counter-reset:x}
+.excor li{counter-increment:x;display:grid;gap:4px;padding:12px 16px 12px 52px;border-radius:12px;background:var(--field);position:relative}
+.excor li::before{content:counter(x);position:absolute;left:12px;top:10px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--paper);color:var(--vert);font-weight:700;font-size:14px}
+.expi{margin:0;padding:12px 16px;border-radius:10px;border:2px solid var(--red)}
+.expi b{color:var(--red)}
+.memo{display:grid;gap:20px;padding:clamp(20px,3.5vw,34px);border-radius:20px;background:var(--field);--acc:var(--pen)}
+.memo[data-m=P]{--acc:var(--red)}.memo[data-m=C]{--acc:light-dark(#c29200,#ffd84a)}
+.memo h2 span{display:inline-block;background:var(--hi);color:var(--onhi);padding:4px 14px 7px;border-radius:8px;transform:rotate(-1.5deg)}
+.mgrid{columns:2 300px;column-gap:14px}
+.mc{break-inside:avoid;display:grid;gap:8px;margin:0 0 14px;padding:16px 18px;border-radius:14px;background:var(--paper);border:1.5px solid var(--line);border-top:4px solid var(--acc)}
+.mc h3{font-size:18px}
+.mc p{margin:0}
+.mc .mk{margin-top:-4px;font-size:14.5px;color:var(--soft)}
+.mc ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:7px}
+.mc li{flex:1 1 100%;position:relative;padding-left:16px;line-height:1.5}
+.mc li::before{content:"";position:absolute;left:2px;top:.66em;width:6px;height:6px;border-radius:50%;background:var(--acc)}
+.mc li.fx{flex:0 1 auto;padding:5px 12px;border-radius:8px;background:var(--field);font-size:17.5px}
+.mc li.fx::before,.mc li:only-child::before{display:none}
+.mc li:only-child:not(.fx){padding-left:0}
+.mc li.att{color:var(--red);font-weight:700}
+.mex{border-top-color:var(--vert)}.mex h3{color:var(--vert)}
+.mpi{border-top-color:var(--red)}.mpi h3{color:var(--red)}

@@ -277,8 +277,25 @@ const melange=(id,n)=>{let h=7;for(const c of id)h=(h*31+c.charCodeAt(0))>>>0;co
 const VD=typeof VID=='object'?VID:{};
 const vids=(id,petit)=>{const V=VD[id]||[],h=petit?'h3':'h2',au=x=>x[2]||'Yvan Monka',A=[...new Set(V.map(au))],qui=A.length>1?A.slice(0,-1).join(', ')+' et '+A.at(-1):A[0];return V.length?`<section class="st vids${petit?' petit':''}"><${h}>En vidéo, avec ${esc(qui)}</${h}><div class="vgrid">${V.map(([v,t,x])=>`<a class="vcard" href="https://www.youtube.com/watch?v=${esc(v)}" target="_blank" rel="noopener"><span class="vth"><img src="https://i.ytimg.com/vi/${esc(v)}/mqdefault.jpg" alt="" loading="lazy" width="320" height="180" onerror="this.remove()"><span class="vplay" aria-hidden="true"></span></span><span class="vt">${esc(t)}</span><span class="mut small">${esc(x||'Yvan Monka')} · YouTube</span></a>`).join('')}</div></section>`:''};
 const quiz=(id,V)=>`<div class="qz" data-ok="0" data-c="${id}"><div class="qzh"><span class="qzp">Question 1 sur ${V.length}</span><span class="qzd" aria-hidden="true">${V.map((_,i)=>`<i${i?'':' class="on"'}></i>`).join('')}</span></div>
- ${V.map((v,i)=>{const o=[v.ok,...v.no],m=melange(id+i,o.length);return`<article class="qc"${i?' hidden':''}><span class="qcs" aria-hidden="true"></span><p class="qcq">${T(v.q)}</p><div class="qco" role="group" aria-label="Propositions">${m.map((j,k)=>`<button data-a="lv" data-j="${j}"><span class="k">${'ABC'[k]}</span><span>${T(o[j])}</span></button>`).join('')}<button class="jsp" data-a="lv" data-j="x"><span class="k">?</span><span>Je ne sais pas</span></button></div><div class="qcf" hidden><p class="qcv" role="status"></p><p>${T(v.ex)}</p><button class="go" data-a="lvn">${i<V.length-1?'Question suivante':'Voir mon score'}</button></div></article>`}).join('')}
+ ${V.map((v,i)=>{const no=v.no.map(x=>Array.isArray(x)?x:[x,'']),o=[v.ok,...no.map(x=>x[0])],m=melange(id+i,o.length);return`<article class="qc"${i?' hidden':''}><span class="qcs" aria-hidden="true"></span><p class="qcq">${v.p?'<span class="tag piege">Piège</span> ':''}${T(v.q)}</p><div class="qco" role="group" aria-label="Propositions">${m.map((j,k)=>`<button data-a="lv" data-j="${j}"><span class="k">${'ABCD'[k]}</span><span>${T(o[j])}</span></button>`).join('')}<button class="jsp" data-a="lv" data-j="x"><span class="k">?</span><span>Je ne sais pas</span></button></div><div class="qcf" hidden><p class="qcv" role="status"></p>${no.map((x,j)=>x[1]?`<p class="qpq" data-j="${j+1}" hidden>${T(x[1])}</p>`:'').join('')}<p>${T(v.ex)}</p><button class="go" data-a="lvn">${i<V.length-1?'Question suivante':'Voir mon score'}</button></div></article>`}).join('')}
  <div class="qcfin" hidden><p class="mark"></p><p class="qcm2"></p><button class="ghost" data-a="lvr">Recommencer</button></div></div>`;
+const brk=c=>c=='['||c==']',REL=/[=≤≥<>⊂⊥↦→⇔⇌∈≠≈]/,
+ MAJ=/^(?:(?:l|d|qu)’|(?!(?:sin|cos|tan|exp|lim|ln)[\s(])(?:on|le|la|il|en|un|de|du|si|ou|au|[a-zàâçéèêëîïôûùüÿœ]{3,})(?=[\s,’]))/;
+const intv=(s,i)=>{const g=s.slice(0,i),a=Math.max(g.lastIndexOf('['),g.lastIndexOf(']')),d=s.slice(i+3),b=d.search(/[\[\]]/);
+ return a>=0&&!brk(s[a-1])&&!brk(s[a+1])&&i-a<=24&&!/[;()=]/.test(g.slice(a))&&b>=0&&b<=24&&!brk(d[b-1])&&!brk(d[b+1])&&!/[;()=]/.test(d.slice(0,b))};
+function memo(s){const m=s.match(/^\*\*(.+?)\*\*([^:*]{0,70}?)\s*:\s+/);let t='',k='';
+ if(m){t=m[1];k=m[2].trim().replace(/^,\s*/,'');if(/^\([^()]*\)$/.test(k))k=k.slice(1,-1);s=s.slice(m[0].length)}
+ const L=[];let d=0,b='';
+ for(let i=0;i<s.length;i++){const h=s[i];if(h=='('||h=='{')d++;else if(h==')'||h=='}')d=Math.max(0,d-1);
+  if(!d&&s.startsWith(' ; ',i)&&!intv(s,i)){L.push(b);b='';i+=2;continue}
+  if(!d&&h=='.'&&s[i+1]==' '&&/[A-ZÀ-ÝΑ-Ω0-9|√*\[]/.test(s[i+2]||'')){L.push(b);b='';i++;continue}
+  b+=h}
+ L.push(b);const r=L.map(x=>x.trim().replace(/(?<!\.)\.$/,'')).filter(Boolean);
+ if(r[0]&&MAJ.test(r[0]))r[0]=r[0][0].toUpperCase()+r[0].slice(1);return{t,k,L:r}}
+const fx=l=>REL.test(l)&&(l.replace(/\[\[.+?\]\]|[\^_]\{[^{}]*\}/g,' ').match(/[A-Za-zÀ-ÿ]{3,}/g)||[]).filter(w=>!/^(sin|cos|tan|exp|lim)$/.test(w)).length<=1;
+const aRetenir=c=>`<section class="memo" data-m="${c.m}"><h2><span>À retenir</span></h2><div class="mgrid">${c.c.map(x=>{const r=memo(x);
+ return`<article class="mc">${r.t?`<h3>${T(r.t)}</h3>`:''}${r.k?`<p class="mk">${T(r.k)}</p>`:''}<ul>${r.L.map(l=>`<li${fx(l)?' class="fx"':/^Attention/.test(l)?' class="att"':''}>${T(l)}</li>`).join('')}</ul></article>`}).join('')}
+ ${c.ex?`<article class="mc mex"><h3>Exemple</h3><p>${T(c.ex)}</p></article>`:''}${c.pi?`<article class="mc mpi"><h3>Piège</h3><p>${T(c.pi)}</p></article>`:''}</div></section>`;
 function lecon(id){const c=by[id],L=LEC[id];if(!c||!L)return cours();const t=TS.find(t=>t.m==c.m&&t.n==c.n);
  if(!ouvert(c))return`<div class="w page"><a class="back" href="#cours">‹ Tous les cours</a><header class="ph"><h1>${T(c.t)}</h1></header><div class="verrou"><p>Cette leçon s’ouvrira quand tu auras terminé le QCM ${nom(t)}.</p><a class="btn go" href="#qcm-${t.id}">Passer le QCM</a></div></div>`;
  const k=t.ch.indexOf(c),av=t.ch[k-1],ap=t.ch[k+1],e=etat(score(me(),c));
@@ -290,9 +307,12 @@ function lecon(id){const c=by[id],L=LEC[id];if(!c||!L)return cours();const t=TS.
  ${L.lecture?`<section class="st"><h2>${T(L.lecture.t)}</h2><div class="lread">${L.lecture.rows.map(([f,s,u])=>`<div><b>${T(f)}</b><span>${T(s)}</span><span class="mut">${T(u)}</span></div>`).join('')}</div></section>`:''}
  ${L.guide?`<section class="lguide st"><h2>Exemple guidé</h2><p class="q">${T(L.guide.enonce)}</p><ol>${L.guide.etapes.map(([f,p],i)=>`<li ${i?'hidden':''}><b>${T(f)}</b><span class="mut">${T(p)}</span></li>`).join('')}</ol><div class="row"><button class="go" data-a="etape">Étape suivante</button><button class="ghost" data-a="etapes">Tout afficher</button></div></section>`:''}
  ${L.piege?`<section class="lpiege"><h3>Le piège à éviter</h3><p>${T(L.piege)}</p></section>`:''}
- ${L.verif?.length?`<section class="st"><h2>Vérifie que tu as compris</h2><p class="mut">Pour t’entraîner : ces questions ne comptent pas.</p>${quiz(id,L.verif)}</section>`:''}
+ ${L.verif?.length?`<section class="st"><h2>Questions de compréhension</h2>${quiz(id,L.verif)}</section>`:''}
+ ${L.exos?.length?`<section class="st"><h2>Exercices</h2>${L.exos.map((x,i)=>`<article class="exo"><h3>Exercice ${i+1} · ${T(x.t)}</h3>${x.e?`<p>${T(x.e)}</p>`:''}<div class="exq">${x.q.map(q=>`<p>${T(q)}</p>`).join('')}</div>
+ ${x.ind?`<p class="exind" hidden><b>Indice :</b> ${T(x.ind)}</p>`:''}<div class="excor" hidden><h4>Correction</h4><ol>${x.cor.map(([f,p])=>`<li><b>${T(f)}</b><span class="mut">${T(p)}</span></li>`).join('')}</ol>${x.pi?`<p class="expi"><b>Piège :</b> ${T(x.pi)}</p>`:''}</div>
+ <div class="row">${x.ind?'<button class="ghost" data-a="exind">Un indice</button>':''}<button class="go" data-a="excor">Voir la correction</button></div></article>`).join('')}</section>`:''}
  ${vids(id)}
- <section class="note st" style="gap:10px"><h2>À retenir</h2><ul>${c.c.map(x=>`<li>${T(x)}</li>`).join('')}</ul></section>
+ ${aRetenir(c)}
  <nav class="row sp lnav" aria-label="Chapitres">${av?`<a class="btn ghost" href="#cours-${av.id}">‹ ${T(av.t)}</a>`:'<span></span>'}${ap?`<a class="btn ghost" href="#cours-${ap.id}">${T(ap.t)} ›</a>`:''}</nav></div></div>`}
 
 function gateDistant(){return`<div class="w page"><header class="ph"><h1>Espace prof</h1></header>
@@ -459,7 +479,7 @@ const act={
  etapes(d,b){const s=b.closest('.lguide');s.querySelectorAll('li[hidden]').forEach(l=>l.hidden=false);b.closest('.row').hidden=true},
  lv(d,b){const c=b.closest('.qc');if(c.classList.contains('fait'))return;const z=c.closest('.qz'),bon=d.j==='0',jsp=d.j==='x',i=[...z.querySelectorAll('.qc')].indexOf(c);
   c.classList.add('fait',bon?'juste':jsp?'passe':'faux');b.classList.add('choisi');
-  c.querySelectorAll('.qco button').forEach(x=>{x.disabled=true;if(x.dataset.j==='0')x.classList.add('ok')});if(!bon&&!jsp)b.classList.add('ko');
+  c.querySelectorAll('.qco button').forEach(x=>{x.disabled=true;if(x.dataset.j==='0')x.classList.add('ok')});if(!bon&&!jsp){b.classList.add('ko');const w=c.querySelector(`.qpq[data-j="${d.j}"]`);if(w)w.hidden=false}
   c.querySelector('.qcs').textContent=bon?'✓':jsp?'?':'✗';
   c.querySelector('.qcv').innerHTML=bon?'<b>Bravo, c’est juste !</b>':jsp?'<b>Pas de souci.</b> La bonne réponse est en vert.':'<b>Pas tout à fait.</b> La bonne réponse est en vert.';
   const f=c.querySelector('.qcf');f.hidden=false;if(bon)z.dataset.ok=+z.dataset.ok+1;z.querySelectorAll('.qzd i')[i].className=bon?'v':jsp?'p':'r';
@@ -468,8 +488,10 @@ const act={
   if(n){n.hidden=false;z.querySelector('.qzp').textContent=`Question ${i+2} sur ${L.length}`;z.querySelectorAll('.qzd i')[i+1].classList.add('on');n.querySelector('button').focus({preventScroll:true});return}
   const k=+z.dataset.ok,f=z.querySelector('.qcfin');suivre('quiz',`${plain(by[z.dataset.c]?.t||'')} : ${k}/${L.length}`);z.querySelector('.qzp').textContent='Terminé';f.querySelector('.mark').textContent=`${k} / ${L.length}`;
   f.querySelector('.qcm2').textContent=k==L.length?'Parfait : tu as tout compris.':k>=L.length/2?'Bien joué. Relis les explications des questions manquées.':'Relis les blocs de la leçon, puis recommence.';f.hidden=false;f.querySelector('button').focus({preventScroll:true})},
+ exind(d,b){b.closest('.exo').querySelector('.exind').hidden=false;b.remove()},
+ excor(d,b){const a=b.closest('.exo');a.querySelector('.excor').hidden=false;b.closest('.row').remove()},
  lvr(d,b){const z=b.closest('.qz'),L=z.querySelectorAll('.qc');z.dataset.ok=0;z.querySelector('.qcfin').hidden=true;
-  L.forEach((c,i)=>{c.hidden=!!i;c.className='qc';c.querySelector('.qcs').textContent='';c.querySelector('.qcf').hidden=true;c.querySelectorAll('.qco button').forEach(x=>{x.disabled=false;x.classList.remove('ok','ko','choisi')})});
+  L.forEach((c,i)=>{c.hidden=!!i;c.className='qc';c.querySelector('.qcs').textContent='';c.querySelector('.qcf').hidden=true;c.querySelectorAll('.qpq').forEach(x=>x.hidden=true);c.querySelectorAll('.qco button').forEach(x=>{x.disabled=false;x.classList.remove('ok','ko','choisi')})});
   z.querySelectorAll('.qzd i').forEach((x,i)=>x.className=i?'':'on');z.querySelector('.qzp').textContent=`Question 1 sur ${L.length}`;L[0].querySelector('button').focus({preventScroll:true})},
  imprq(){imprimerQ()},
  mpdf(d){mpdf=d.v;refresh()},
