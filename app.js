@@ -64,6 +64,22 @@ const resume=r=>({tests:Object.fromEntries(TS.map(t=>[t.id,[t.q.filter(q=>r.qcm[
 const inscrit=r=>!!(API&&r.nom&&r.classe&&B.cc&&(r.env||r.att));
 const PASSAGER=['trop_vite','occupe','reseau','serveur'];
 let envoiEnCours=false,tEnv,essais=0,annonce='',modif=false;
+const FK='diag-s2-file';let FILE=[],P0=['',0],actif=0,geste=Date.now(),suiviOff=false,suiviEnCours=false,dernierSuivi=0,lpage='';const tape=new Set;
+try{const o=JSON.parse(localStorage.getItem(FK)||'{}');if(Array.isArray(o.f))FILE=o.f;if(Array.isArray(o.p))P0=o.p;actif=+o.a||0;dernierSuivi=+o.d||0}catch{}
+const garderFile=()=>{try{localStorage.setItem(FK,JSON.stringify({f:FILE,p:P0,a:actif,d:dernierSuivi}))}catch{}};
+const suivre=(type,detail)=>{if(!API||distant||suiviOff||!inscrit(me()))return;
+ if(type=='page'){if(P0[0]==detail&&Date.now()-P0[1]<600000)return;P0=[detail,Date.now()]}FILE.push([Date.now(),type,plain(detail??'').slice(0,200)]);FILE=FILE.slice(-150);garderFile()};
+async function envoyerSuivi(keep){if(!API||distant||suiviOff||suiviEnCours||!inscrit(me())||!B.cc)return;
+ const r=me(),ev=FILE.slice(0,100),a=actif;if(!ev.length&&!a||Date.now()-dernierSuivi<21000)return;
+ const o={a:'activite',code:B.cc,nom:r.nom,classe:r.classe,page:lpage,actif:a,ev};
+ if(keep){FILE.splice(0,ev.length);actif=0;dernierSuivi=Date.now();garderFile();return appel(o,true)}
+ suiviEnCours=true;const x=await appel(o);suiviEnCours=false;
+ if(x.ok){FILE.splice(0,ev.length);actif=Math.max(0,actif-a);dernierSuivi=Date.now();garderFile()}
+ else if(['action','code','ferme','nom','classe','format'].includes(x.err)){suiviOff=true;FILE=[];actif=0;garderFile()}}
+const nouvelleVisite=()=>{try{if(sessionStorage.getItem('diag-s2-vu'))return false;sessionStorage.setItem('diag-s2-vu','1')}catch{}return true};
+const appareil=()=>matchMedia('(pointer:coarse)').matches?'Téléphone ou tablette':'Ordinateur';
+const libPage=(a,b,lc)=>{const t=a=='qcm'&&TS.find(t=>t.id==b),u=a=='sujet'&&SU.find(u=>u.id==b);
+ return lc?'Leçon : '+plain(by[b]?.t):t?'QCM '+nom(t)+(me().done[t.id]?' (correction)':''):u?'Sujet '+lab(u):{tests:'Liste des QCM',questions:'Questions de cours',sujets:'Sujets',cours:'Cours',prof:'Espace prof'}[a]||'Accueil'};
 function aEnvoyer(ms,msg){if(!API||distant)return;const r=me();if(!inscrit(r))return;r.att=1;save();if(msg)annonce=msg;clearTimeout(tEnv);tEnv=setTimeout(envoyer,ms);majEnvoi()}
 async function envoyer(){const r=me();if(!API||distant||!r.nom)return{ok:false,err:'nom'};
  if(envoiEnCours){clearTimeout(tEnv);tEnv=setTimeout(envoyer,4000);return{ok:false,err:'encours'}}
@@ -87,14 +103,14 @@ function ouvrirDistant(x){if(!distant){local={B,pos};distant=true}
  try{sessionStorage.setItem('diag-s2-jeton',JET)}catch{}}
 function fermerDistant(){if(!distant)return;clearTimeout(tSync);const j=JET,fin=()=>j&&appel({a:'sortie',jeton:j},true);
  if(sale.size)synchro(true).then(fin);else fin();
- distant=false;JET=null;CORR=null;ok=false;B=local.B;pos=local.pos;local=null;try{sessionStorage.removeItem('diag-s2-jeton')}catch{}}
+ distant=false;JET=null;CORR=null;ok=false;SV=null;B=local.B;pos=local.pos;local=null;try{sessionStorage.removeItem('diag-s2-jeton')}catch{}}
 let etatSync='';
 async function synchro(keep){const L=[...sale].map(i=>B.el[i]).filter(r=>r?.cle),j=JET;sale.clear();
  for(const r of L){const x=await appel({a:'notes',jeton:j,cle:r.cle,gt:r.gt,gs:r.gs},keep);
   if(keep)continue;
   if(!x.ok){if(x.err=='jeton'){fermerDistant();refresh();return toast(ERRS.jeton)}etatSync='Notes non enregistrées : '+msgErr(x.err);sale.add(B.el.indexOf(r))}else etatSync='Notes enregistrées à '+heure(Date.now())+'.'}
  const e=$('#sync');if(e)e.textContent=etatSync}
-async function actualiser(b){if(b)b.disabled=true;const x=await appel({a:'liste',jeton:JET});if(b)b.disabled=false;
+async function actualiser(b){if(sec=='activite')chargerSuivi();if(b)b.disabled=true;const x=await appel({a:'liste',jeton:JET});if(b)b.disabled=false;
  if(!x.ok){if(x.err=='jeton'){fermerDistant();refresh()}return toast(msgErr(x.err))}
  ouvrirDistant(x);refresh();toast(pl(B.el.length,'élève')+' dans le classeur.')}
 let libsCorr=null;
@@ -167,7 +183,7 @@ function accueil(){const r=me(),t=TS.find(t=>!r.done[t.id]||aRefaire(r,t)),nd=TS
 
 function inscription(){const r=me();return`<section class="hero paper insc"><div class="w hgrid">
  <div class="st" style="gap:18px"><p class="hello">Bienvenue !</p><h1>${modif?'Modifier mes informations':'Avant de commencer'}</h1>
- <p class="lead">Tes résultats sont envoyés à ton prof automatiquement.</p>
+ <p class="lead">Tes résultats et ton activité sur le site sont envoyés à ton prof.</p>
  <form id="finsc" class="st" style="gap:14px;max-width:440px" autocomplete="off" novalidate>
   <div class="field"><label for="inom">Prénom et nom</label><input id="inom" value="${esc(r.nom)}" maxlength="40" autocomplete="name" placeholder="Par exemple Awa Diop" required></div>
   <div class="field"><label for="icl">Classe</label><select id="icl" required><option value=""${CLASSES.includes(r.classe)?'':' selected'}>Choisis ta classe</option>${CLASSES.map(c=>`<option${c==r.classe?' selected':''}>${esc(c)}</option>`).join('')}</select></div>
@@ -256,7 +272,7 @@ const LEC=typeof LE=='object'?LE:{},XP=typeof W=='object'?W:{},FIG=typeof ILL=='
 const melange=(id,n)=>{let h=7;for(const c of id)h=(h*31+c.charCodeAt(0))>>>0;const a=[...Array(n).keys()];for(let i=n-1;i>0;i--){h=(h*1103515245+12345)>>>0;const j=(h>>>16)%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const VD=typeof VID=='object'?VID:{};
 const vids=(id,petit)=>{const V=VD[id]||[],h=petit?'h3':'h2',au=x=>x[2]||'Yvan Monka',A=[...new Set(V.map(au))],qui=A.length>1?A.slice(0,-1).join(', ')+' et '+A.at(-1):A[0];return V.length?`<section class="st vids${petit?' petit':''}"><${h}>En vidéo, avec ${esc(qui)}</${h}><div class="vgrid">${V.map(([v,t,x])=>`<a class="vcard" href="https://www.youtube.com/watch?v=${esc(v)}" target="_blank" rel="noopener"><span class="vth"><img src="https://i.ytimg.com/vi/${esc(v)}/mqdefault.jpg" alt="" loading="lazy" width="320" height="180" onerror="this.remove()"><span class="vplay" aria-hidden="true"></span></span><span class="vt">${esc(t)}</span><span class="mut small">${esc(x||'Yvan Monka')} · YouTube</span></a>`).join('')}</div></section>`:''};
-const quiz=(id,V)=>`<div class="qz" data-ok="0"><div class="qzh"><span class="qzp">Question 1 sur ${V.length}</span><span class="qzd" aria-hidden="true">${V.map((_,i)=>`<i${i?'':' class="on"'}></i>`).join('')}</span></div>
+const quiz=(id,V)=>`<div class="qz" data-ok="0" data-c="${id}"><div class="qzh"><span class="qzp">Question 1 sur ${V.length}</span><span class="qzd" aria-hidden="true">${V.map((_,i)=>`<i${i?'':' class="on"'}></i>`).join('')}</span></div>
  ${V.map((v,i)=>{const o=[v.ok,...v.no],m=melange(id+i,o.length);return`<article class="qc"${i?' hidden':''}><span class="qcs" aria-hidden="true"></span><p class="qcq">${T(v.q)}</p><div class="qco" role="group" aria-label="Propositions">${m.map((j,k)=>`<button data-a="lv" data-j="${j}"><span class="k">${'ABC'[k]}</span><span>${T(o[j])}</span></button>`).join('')}<button class="jsp" data-a="lv" data-j="x"><span class="k">?</span><span>Je ne sais pas</span></button></div><div class="qcf" hidden><p class="qcv" role="status"></p><p>${T(v.ex)}</p><button class="go" data-a="lvn">${i<V.length-1?'Question suivante':'Voir mon score'}</button></div></article>`}).join('')}
  <div class="qcfin" hidden><p class="mark"></p><p class="qcm2"></p><button class="ghost" data-a="lvr">Recommencer</button></div></div>`;
 function lecon(id){const c=by[id],L=LEC[id];if(!c||!L)return cours();const t=TS.find(t=>t.m==c.m&&t.n==c.n);
@@ -289,8 +305,27 @@ function prof(){if(!ok)return gate();
  return`<div class="w page"><header class="ph"><div class="row sp"><h1>Espace prof</h1><div class="row">${distant?'<button class="ghost" data-a="actualiser">Actualiser</button>':''}<button class="ghost" data-a="verrou">${distant?'Se déconnecter':'Verrouiller'}</button></div></div>
  <div class="row"><label for="eleve">Élève</label><select id="eleve">${B.el.map((e,i)=>`<option value="${i}" ${i==B.cur?'selected':''}>${esc(e.nom||'Élève sans nom')}${e.classe?' · '+esc(e.classe):''}</option>`).join('')}</select><span class="mut small">${pl(B.el.length,'élève')} ${distant?'dans le classeur':'sur cet appareil'}${distant&&r.date?' · dernier envoi le '+jour(r.date)+' à '+heure(r.date):''}</span></div>
  ${distant?`<p class="mut small" id="sync" role="status" style="margin:0">${etatSync}</p>`:''}</header>
- <div class="tabs" role="group" aria-label="Sections">${[['bilan','Bilan'],['theorie','Corriger le cours'],['copies','Corriger les sujets'],['plan','Programme'],['eleves',distant?'Classe':'Élèves et codes']].map(([a,b])=>`<button data-a="sec" data-s="${a}" class="${sec==a?'go':'ghost'}" aria-pressed="${sec==a}">${b}</button>`).join('')}</div>
- <div class="st" style="gap:22px">${({bilan,theorie,copies,plan,eleves:distant?classe:eleves}[sec]||bilan)(r)}</div></div>`}
+ <div class="tabs" role="group" aria-label="Sections">${[['bilan','Bilan'],['theorie','Corriger le cours'],['copies','Corriger les sujets'],['plan','Programme'],['eleves',distant?'Classe':'Élèves et codes'],...(distant?[['activite','Activité']]:[])].map(([a,b])=>`<button data-a="sec" data-s="${a}" class="${sec==a?'go':'ghost'}" aria-pressed="${sec==a}">${b}</button>`).join('')}</div>
+ <div class="st" style="gap:22px">${({bilan,theorie,copies,plan,eleves:distant?classe:eleves,activite:distant?activiteVue:bilan}[sec]||bilan)(r)}</div></div>`}
+let SV=null,tSV,jf='';
+async function chargerSuivi(){clearTimeout(tSV);const x=await appel({a:'suivi',jeton:JET});
+ if(x.err=='jeton'){fermerDistant();refresh();return toast(ERRS.jeton)}
+ SV=x.ok?{...x,decal:Date.now()-x.maintenant}:{err:x.err};if(vue=='prof'&&sec=='activite')refresh()}
+const ilya=t=>{const s=Math.max(0,(Date.now()-t)/1000);return s<60?'à l’instant':s<3600?'il y a '+Math.round(s/60)+' min':new Date(t).toDateString()==new Date().toDateString()?'aujourd’hui à '+heure(t):jour(t)+' à '+heure(t)};
+const mn=x=>!x?'–':x<1?'moins d’1 min':x<60?Math.round(x)+' min':Math.floor(x/60)+' h '+String(Math.round(x%60)).padStart(2,'0');
+function activiteVue(){clearTimeout(tSV);
+ if(!SV){chargerSuivi();return'<p class="mut">Chargement de l’activité…</p>'}
+ tSV=setTimeout(()=>{if(distant&&vue=='prof'&&sec=='activite')chargerSuivi()},30000);
+ if(SV.err)return`<p class="note">${SV.err=='action'?'Le script du classeur n’est pas à jour : recolle Code.gs dans Apps Script et déploie une nouvelle version.':esc(msgErr(SV.err))}</p>`;
+ const loc=t=>t+(SV.decal||0),auj=new Date().toDateString(),L=[...SV.enLigne].sort((a,b)=>b.t-a.t),S=[...SV.eleves].sort((a,b)=>b.fin-a.fin);
+ const A=S.filter(e=>new Date(loc(e.fin)).toDateString()==auj),noms=[...new Set(SV.journal.map(l=>l[2]))].sort((a,b)=>a.localeCompare(b,'fr'));
+ const J=SV.journal.filter(l=>!jf||l[2]==jf).slice(0,150);
+ return`<div class="kpi"><div><b>${L.length}</b><span class="small">en ligne maintenant</span></div><div><b>${A.length}</b><span class="small">actifs aujourd’hui</span></div><div><b>${mn(A.reduce((x,e)=>x+e.jour,0))}</b><span class="small">sur le site aujourd’hui</span></div><div><b>${S.length}</b><span class="small">élèves suivis</span></div></div>
+ <section class="st" style="gap:0"><h2 style="margin-bottom:8px">En ligne maintenant</h2>${L.length?L.map(p=>`<div class="el"><div><b>${esc(p.nom)}</b> <span class="mut small">${esc(p.classe)}</span><br><span class="small">${esc(p.page||'')}</span></div><span class="tag enl">${ilya(loc(p.t))}</span></div>`).join(''):'<p class="mut">Personne pour l’instant.</p>'}</section>
+ <section class="st"><h2>Par élève</h2>${S.length?`<div class="tscroll"><table class="tsuivi"><thead><tr><th>Élève</th><th>Classe</th><th>Dernière activité</th><th>Aujourd’hui</th><th>Total</th><th>Visites</th><th>Pages vues</th></tr></thead><tbody>${S.map(e=>`<tr><td><b>${esc(e.nom)}</b></td><td>${esc(e.classe)}</td><td>${ilya(loc(e.fin))}</td><td>${mn(e.jour)}</td><td>${mn(e.total)}</td><td>${e.visites}</td><td>${e.pages}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mut">Aucune activité pour l’instant.</p>'}</section>
+ <section class="st"><div class="row sp"><h2>Journal</h2><select id="jf" aria-label="Filtrer le journal"><option value="">Tous les élèves</option>${noms.map(n=>`<option${n==jf?' selected':''}>${esc(n)}</option>`).join('')}</select></div>
+ ${J.length?`<ul class="journal">${J.map(l=>`<li><span class="mut small">${ilya(loc(l[0]))}</span><span><b>${esc(l[2])}</b> ${esc(l[3].charAt(0).toLowerCase()+l[3].slice(1))}${l[4]?` : ${esc(l[4])}`:''}</span></li>`).join('')}</ul>`:'<p class="mut">Rien pour l’instant.</p>'}
+ <p class="mut small">Mis à jour ${heure(Date.now())}, toutes les 30 secondes.</p></section>`}
 const classe=()=>{const cl=[...new Set(B.el.map(e=>e.classe))];
  return`${cl.map(c=>`<section class="st" style="gap:0"><h2 style="margin-bottom:8px">${esc(c||'Sans classe')}</h2>${B.el.map((e,i)=>[e,i]).filter(([e])=>e.classe==c).map(([e,i])=>{const nd=TS.filter(t=>e.done[t.id]).length,nt=CH.filter(x=>String(e.txt[x.id]??'').trim()).length;
  return`<div class="el${i==B.cur?' cur':''}"><div><b>${esc(e.nom||'Élève sans nom')}</b>${i==B.cur?' <span class="tag A">Élève affiché</span>':''}<br><span class="mut small">${nd} QCM sur ${TS.length} · ${nt} réponses de cours · envoyé le ${jour(e.date)} à ${heure(e.date)}</span></div><div class="row">${i==B.cur?'':`<button class="ghost" data-a="choisir" data-i="${i}">Ouvrir</button>`}<button class="ghost" data-a="supprD" data-i="${i}">Supprimer</button></div></div>`}).join('')}</section>`).join('')}`};
@@ -378,6 +413,7 @@ function draw(top){const h=location.hash.slice(1)||'accueil',i=h.indexOf('-'),a=
  app.innerHTML=ins?inscription():a=='qcm'?qcm(b):a=='sujet'?sujet(b):lc?lecon(b):(VUES[a]||accueil)();
  app.querySelectorAll('[data-w]').forEach(e=>{try{XP[e.dataset.w]?.(e)}catch(x){console.error(x)}});
  vue=a;
+ if(!ins&&!distant){const lp=libPage(a,b,lc);if(lp!=lpage){lpage=lp;suivre('page',lp)}}
  ouv.forEach(i=>{const d=document.getElementById(i);if(d)d.open=true});
  const nav=a=='qcm'?'tests':a=='sujet'?'sujets':a=='lecon'?'cours':a;
  document.querySelectorAll('.top nav a').forEach(l=>l.hash.slice(1)==nav?l.setAttribute('aria-current','page'):l.removeAttribute('aria-current'));
@@ -396,12 +432,12 @@ const act={
   refresh();app.querySelector(`[data-q="${d.q}"][data-k="${d.k}"]`)?.focus({preventScroll:true});
   if(!prev&&i<t.q.length-1)avance=setTimeout(()=>{if(location.hash=='#qcm-'+t.id&&pos[t.id]==i){pos[t.id]=i+1;draw(true)}},450)},
  aller(d){clearTimeout(avance);pos[d.t]=+d.i;draw(true)},
- finir(d,b){if(!confirme(b,'Confirmer : terminer et corriger'))return;const t=TS.find(t=>t.id==d.t);t.q.forEach(q=>{me().qcm[q.id]??=0});me().done[d.t]=Date.now();save();draw(true);toast(reussi(me(),t)?'Test validé !':'En dessous de la moyenne : test à refaire.');aEnvoyer(800,'Résultats envoyés à ton prof.')},
+ finir(d,b){if(!confirme(b,'Confirmer : terminer et corriger'))return;const t=TS.find(t=>t.id==d.t);t.q.forEach(q=>{me().qcm[q.id]??=0});me().done[d.t]=Date.now();save();suivre('qcm',`${nom(t)} : ${bons(me(),t)}/${t.q.length} · ${reussi(me(),t)?'validé':'à refaire'}`);draw(true);toast(reussi(me(),t)?'Test validé !':'En dessous de la moyenne : test à refaire.');aEnvoyer(800,'Résultats envoyés à ton prof.')},
  changer(){modif=true;draw(true)},
  annulerModif(){modif=false;draw(true)},
  actualiser(d,b){actualiser(b)},
  async supprD(d,b){if(!confirme(b,'Confirmer : supprimer du classeur'))return;const r=B.el[+d.i],x=await appel({a:'suppr',jeton:JET,cle:r.cle});if(!x.ok)return toast(msgErr(x.err));toast(r.nom+' supprimé du classeur.');actualiser()},
- refaire(d,b){const t=TS.find(t=>t.id==d.t),r=me();if(!aRefaire(r,t)&&!confirme(b,'Confirmer : tout recommencer'))return;r.hist.push({t:t.id,d:r.done[t.id],s:t.q.filter(q=>r.qcm[q.id]===1).length});t.q.forEach(q=>delete r.qcm[q.id]);delete r.done[t.id];delete pos[t.id];save();draw(true);aEnvoyer(3000)},
+ refaire(d,b){const t=TS.find(t=>t.id==d.t),r=me();if(!aRefaire(r,t)&&!confirme(b,'Confirmer : tout recommencer'))return;r.hist.push({t:t.id,d:r.done[t.id],s:t.q.filter(q=>r.qcm[q.id]===1).length});suivre('refaire',nom(t));t.q.forEach(q=>delete r.qcm[q.id]);delete r.done[t.id];delete pos[t.id];save();draw(true);aEnvoyer(3000)},
  fq(d){fq=d.v;refresh()},
  pdf(d,b){exportPdf(b)},
  etape(d,b){const s=b.closest('.lguide'),n=s.querySelector('li[hidden]');if(n){n.hidden=false;n.classList.add('vu')}if(!s.querySelector('li[hidden]'))b.closest('.row').hidden=true},
@@ -415,7 +451,7 @@ const act={
   f.querySelector('button').focus({preventScroll:true})},
  lvn(d,b){const c=b.closest('.qc'),z=c.closest('.qz'),L=[...z.querySelectorAll('.qc')],i=L.indexOf(c),n=L[i+1];c.hidden=true;
   if(n){n.hidden=false;z.querySelector('.qzp').textContent=`Question ${i+2} sur ${L.length}`;z.querySelectorAll('.qzd i')[i+1].classList.add('on');n.querySelector('button').focus({preventScroll:true});return}
-  const k=+z.dataset.ok,f=z.querySelector('.qcfin');z.querySelector('.qzp').textContent='Terminé';f.querySelector('.mark').textContent=`${k} / ${L.length}`;
+  const k=+z.dataset.ok,f=z.querySelector('.qcfin');suivre('quiz',`${plain(by[z.dataset.c]?.t||'')} : ${k}/${L.length}`);z.querySelector('.qzp').textContent='Terminé';f.querySelector('.mark').textContent=`${k} / ${L.length}`;
   f.querySelector('.qcm2').textContent=k==L.length?'Parfait : tu as tout compris.':k>=L.length/2?'Bien joué. Relis les explications des questions manquées.':'Relis les blocs de la leçon, puis recommence.';f.hidden=false;f.querySelector('button').focus({preventScroll:true})},
  lvr(d,b){const z=b.closest('.qz'),L=z.querySelectorAll('.qc');z.dataset.ok=0;z.querySelector('.qcfin').hidden=true;
   L.forEach((c,i)=>{c.hidden=!!i;c.className='qc';c.querySelector('.qcs').textContent='';c.querySelector('.qcf').hidden=true;c.querySelectorAll('.qco button').forEach(x=>{x.disabled=false;x.classList.remove('ok','ko','choisi')})});
@@ -423,8 +459,8 @@ const act={
  imprq(){imprimerQ()},
  mpdf(d){mpdf=d.v;refresh()},
  fc(d){fc=d.v;refresh()},
- chrono(d){me().dev[d.u]={start:Date.now()};save();refresh();toast('Chrono lancé. Bon courage !')},
- rendre(d,b){if(!confirme(b,'Confirmer : copie terminée'))return;me().dev[d.u].fin=Date.now();save();refresh();aEnvoyer(800)},
+ chrono(d){me().dev[d.u]={start:Date.now()};save();suivre('chrono',lab(SU.find(u=>u.id==d.u)));refresh();toast('Chrono lancé. Bon courage !')},
+ rendre(d,b){if(!confirme(b,'Confirmer : copie terminée'))return;me().dev[d.u].fin=Date.now();save();suivre('rendu',lab(SU.find(u=>u.id==d.u)));refresh();aEnvoyer(800)},
  annuler(d,b){if(!confirme(b,'Confirmer : remettre à zéro'))return;delete me().dev[d.u];save();refresh()},
  imprimer(){try{print()}catch{toast('Impression impossible ici.')}},
  oubli(d,b){if(!confirme(b,'Confirmer : effacer toutes les données'))return;B={el:[vide()],cur:0,nb:3};pos={};save();setCode(null);setOk(false);refresh();toast('Données effacées. Crée un nouveau code.')},
@@ -438,7 +474,7 @@ const act={
  ajout(){const n=$('#nvnom').value.trim();B.el.push(vide(n.slice(0,40)));B.cur=B.el.length-1;pos={};save();refresh();toast('Élève ajouté : '+(n||'sans nom')+'.')},
  cplan(){const r=me();copie('Programme'+(r.nom?' de '+r.nom:'')+'\n'+planifier(r,B.nb).map((s,i)=>`\nSemaine ${i+1}\n`+s.map(([c,x])=>'- '+(c?`${MA[c.m]}, ${plain(c.t)} (${NV[c.n]}) : `:'')+x).join('\n')).join('\n'),$('#tplan'))}
 };
-app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&act[b.dataset.a]){e.preventDefault();act[b.dataset.a](b.dataset,b)}});
+app.addEventListener('click',e=>{const v=e.target.closest('a.vcard');if(v)suivre('video',v.querySelector('.vt')?.textContent);const b=e.target.closest('[data-a]');if(b&&act[b.dataset.a]){e.preventDefault();act[b.dataset.a](b.dataset,b)}});
 app.addEventListener('submit',async e=>{if(e.target.id=='finsc'){e.preventDefault();return inscrire(e.target)}
  if(e.target.id!='fgate')return;e.preventDefault();
  if(API){const p=$('#pin').value,m=$('#gmsg'),b=e.target.querySelector('button');if(!p)return;b.disabled=true;m.textContent='Connexion…';
@@ -454,13 +490,14 @@ app.addEventListener('input',e=>{const t=e.target,d=t.dataset;
  if(t.id=='classe'){me().classe=t.value.trim().slice(0,20)}
  else if(t.id=='ccode'){B.cc=t.value.trim().slice(0,30)}
  else if(t.id=='nom'){me().nom=t.value.trim().slice(0,40);const h=$('.hello');if(h)h.textContent=me().nom?'Bonjour '+me().nom+' !':'Bienvenue !'}
- else if(d.txt){me().txt[d.txt]=t.value;const s=$('#s-'+d.txt);if(s)s.textContent=t.value.trim()?'Enregistré':'';aEnvoyer(20000)}
+ else if(d.txt){me().txt[d.txt]=t.value;if(!tape.has(d.txt)){tape.add(d.txt);suivre('cours',by[d.txt]?.t)}const s=$('#s-'+d.txt);if(s)s.textContent=t.value.trim()?'Enregistré':'';aEnvoyer(20000)}
  else if(t.id=='cq'){cq=t.value;$('#liste').innerHTML=listeCours();return}
  else if(d.g){const r=me();if(t.value==='')delete r.gs[d.g];else if(!isNaN(+t.value))r.gs[d.g]=Math.max(0,Math.min(+t.max,+t.value));$('#tot-'+d.u).textContent=totS(r,SU.find(u=>u.id==d.u))}
  else return;save()});
 app.addEventListener('change',e=>{const t=e.target;
  if(t.dataset.g&&t.value!==''){const v=me().gs[t.dataset.g];t.value=v??''}
  if(t.id=='nb'){B.nb=+t.value;save();refresh()}
+ if(t.id=='jf'){jf=t.value;refresh()}
  if(t.id=='eleve'){B.cur=+t.value;pos={};save();refresh()}});
 addEventListener('keydown',e=>{if(vue!='qcm'||e.ctrlKey||e.metaKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName))return;
  const k=e.key.toLowerCase(),i='abcd'.indexOf(k),bs=[...app.querySelectorAll('.opt button')];
@@ -476,13 +513,17 @@ async function inscrire(f){const m=$('#imsg'),b=f.querySelector('[type=submit]')
  if(!k)return m.textContent='Écris le code donné par ton prof.',$('#icode').focus();
  const r=me(),change=n!=r.nom||c!=r.classe;r.nom=n;r.classe=c;B.cc=k;if(change)r.env=0;r.err='';save();
  b.disabled=true;m.textContent='Vérification du code…';const x=await envoyer();b.disabled=false;
- if(x.ok){modif=false;draw(true);return toast('C’est parti, '+n.split(' ')[0]+' !')}
- if(PASSAGER.includes(x.err)){r.att=1;r.err='';save();modif=false;draw(true);aEnvoyer(15000);return toast(x.err=='reseau'?'Pas de connexion : tes résultats partiront dès que le réseau revient.':'Ton inscription sera envoyée dans un instant.')}
+ if(x.ok){modif=false;suivre('visite',appareil());draw(true);setTimeout(envoyerSuivi,4000);return toast('C’est parti, '+n.split(' ')[0]+' !')}
+ if(PASSAGER.includes(x.err)){r.att=1;r.err='';save();modif=false;suivre('visite',appareil());draw(true);aEnvoyer(15000);return toast(x.err=='reseau'?'Pas de connexion : tes résultats partiront dès que le réseau revient.':'Ton inscription sera envoyée dans un instant.')}
  r.err='';save();m.textContent=msgErr(x.err)}
 addEventListener('online',()=>{if(inscrit(me())&&me().att)aEnvoyer(1500)});
+['pointerdown','keydown','scroll','touchstart','input'].forEach(n=>addEventListener(n,()=>{geste=Date.now()},{passive:true,capture:true}));
+setInterval(()=>{if(document.visibilityState=='visible'&&Date.now()-geste<120000&&inscrit(me())&&!distant){actif+=5;garderFile()}},5000);
+setInterval(()=>envoyerSuivi(),60000);setTimeout(()=>envoyerSuivi(),5000);
+addEventListener('visibilitychange',()=>{if(document.visibilityState=='hidden')envoyerSuivi(true)});
 
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({B,pos,sec,fq,fc,cq}));
-const start=d=>{charger();if(d?.B?.el){B={...d.B,el:d.B.el.map(norm)};pos=d.pos||{};sec=d.sec||sec;fq=d.fq||fq;fc=d.fc||fc;cq=d.cq||''}coherent();draw(true);
+const start=d=>{charger();if(d?.B?.el){B={...d.B,el:d.B.el.map(norm)};pos=d.pos||{};sec=d.sec||sec;fq=d.fq||fq;fc=d.fc||fc;cq=d.cq||''}coherent();if(nouvelleVisite())suivre('visite',appareil());draw(true);
  let j=null;try{j=API&&sessionStorage.getItem('diag-s2-jeton')}catch{}
  if(API&&inscrit(me())&&me().att&&!me().err)aEnvoyer(3000);
  if(j)appel({a:'liste',jeton:j,corr:1}).then(x=>{if(x.ok){JET=j;ouvrirDistant(x);if(vue=='prof')refresh()}else try{sessionStorage.removeItem('diag-s2-jeton')}catch{}})};
