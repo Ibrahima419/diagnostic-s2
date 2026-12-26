@@ -26,6 +26,7 @@ const norm=r=>{r=obj(r);return{nom:String(r.nom??'').slice(0,40),classe:String(r
 let B={el:[vide()],cur:0,nb:3,cc:''},pos={},sec='bilan',fq='tous',fc='tous',cq='',arm=null,armT,ok=false;
 const me=()=>B.el[B.cur]??(distant?B.el[0]??vide():(B.el[B.cur=0]??=vide()));
 const API=String(window.DIAG_API||'').trim();
+const DK=(()=>{try{let k=localStorage.getItem('diag-s2-appareil');if(!/^[0-9a-f]{32}$/.test(k||'')){k=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('diag-s2-appareil',k)}return k}catch{return''}})();
 const CLASSES=(Array.isArray(window.DIAG_CLASSES)&&window.DIAG_CLASSES.length?window.DIAG_CLASSES:['Seconde','Première']).map(c=>String(c).trim()).filter(Boolean);
 let CORR=null,JET=null,distant=false,local=null,tSync;const sale=new Set;
 const AT=c=>CORR?.at?.[c.id]||[],RC=k=>CORR?.r?.[k]??'';
@@ -53,7 +54,7 @@ function importer(txt){let r;try{r=JSON.parse(unb64(txt.trim().replace(/\s+/g,''
  else{B.el.push(r);B.cur=B.el.length-1;toast('Élève ajouté : '+(r.nom||'sans nom')+'.')}
  coherent();save();return true}
 
-const ERRS={code:'Code de classe incorrect. Demande-le à ton prof.',ferme:'Ton prof n’a pas encore ouvert les envois.',nom:'Écris d’abord ton prénom, en haut de la page.',classe:'Indique ta classe.',
+const ERRS={code:'Code de classe incorrect. Demande-le à ton prof.',appareil:'Trop d’élèves portent ce nom dans ta classe. Demande à ton prof.',ferme:'Ton prof n’a pas encore ouvert les envois.',nom:'Écris d’abord ton prénom, en haut de la page.',classe:'Indique ta classe.',
  trop_vite:'Envoi déjà fait il y a quelques secondes. Réessaie dans un moment.',occupe:'Le serveur est occupé. Réessaie dans une minute.',trop_gros:'Tes réponses sont trop longues pour être envoyées.',
  mdp:'Mot de passe incorrect.',bloque:'Trop d’essais incorrects : la connexion est bloquée 10 minutes.',pas_de_mdp:'Aucun mot de passe prof n’est défini : règle-le depuis le menu « Diagnostic S2 » du classeur.',
  jeton:'Ta session a expiré. Reconnecte-toi.',inconnu:'Cet élève n’existe plus dans le classeur.',reseau:'Pas de connexion au serveur. Vérifie Internet et réessaie.'};
@@ -71,11 +72,11 @@ const suivre=(type,detail)=>{if(!API||distant||suiviOff||!inscrit(me()))return;
  if(type=='page'){if(P0[0]==detail&&Date.now()-P0[1]<600000)return;P0=[detail,Date.now()]}FILE.push([Date.now(),type,plain(detail??'').slice(0,200)]);FILE=FILE.slice(-150);garderFile()};
 async function envoyerSuivi(keep){if(!API||distant||suiviOff||suiviEnCours||!inscrit(me())||!B.cc)return;
  const r=me(),ev=FILE.slice(0,100),a=actif;if(!ev.length&&!a||Date.now()-dernierSuivi<21000)return;
- const o={a:'activite',code:B.cc,nom:r.nom,classe:r.classe,page:lpage,actif:a,ev};
+ const o={a:'activite',appareil:DK,code:B.cc,nom:r.nom,classe:r.classe,page:lpage,actif:a,ev};
  if(keep){FILE.splice(0,ev.length);actif=0;dernierSuivi=Date.now();garderFile();return appel(o,true)}
  suiviEnCours=true;const x=await appel(o);suiviEnCours=false;
  if(x.ok){FILE.splice(0,ev.length);actif=Math.max(0,actif-a);dernierSuivi=Date.now();garderFile()}
- else if(['action','code','ferme','nom','classe','format'].includes(x.err)){suiviOff=true;FILE=[];actif=0;garderFile()}}
+ else if(['action','code','ferme','nom','classe','format','appareil'].includes(x.err)){suiviOff=true;FILE=[];actif=0;garderFile()}}
 const nouvelleVisite=()=>{try{if(sessionStorage.getItem('diag-s2-vu'))return false;sessionStorage.setItem('diag-s2-vu','1')}catch{}return true};
 const appareil=()=>matchMedia('(pointer:coarse)').matches?'Téléphone ou tablette':'Ordinateur';
 const libPage=(a,b,lc)=>{const t=a=='qcm'&&TS.find(t=>t.id==b),u=a=='sujet'&&SU.find(u=>u.id==b);
@@ -84,7 +85,7 @@ function aEnvoyer(ms,msg){if(!API||distant)return;const r=me();if(!inscrit(r))re
 async function envoyer(){const r=me();if(!API||distant||!r.nom)return{ok:false,err:'nom'};
  if(envoiEnCours){clearTimeout(tEnv);tEnv=setTimeout(envoyer,4000);return{ok:false,err:'encours'}}
  envoiEnCours=true;clearTimeout(tEnv);
- const x=await appel({a:'envoi',code:B.cc,nom:r.nom,classe:r.classe,data:{nom:r.nom,classe:r.classe,qcm:r.qcm,done:r.done,txt:r.txt,hist:r.hist,dev:r.dev,tr:r.tr},resume:resume(r)});
+ const x=await appel({a:'envoi',appareil:DK,code:B.cc,nom:r.nom,classe:r.classe,data:{nom:r.nom,classe:r.classe,qcm:r.qcm,done:r.done,txt:r.txt,hist:r.hist,dev:r.dev,tr:r.tr},resume:resume(r)});
  envoiEnCours=false;
  if(x.ok){r.env=Date.now();r.att=0;r.err='';essais=0;save();if(annonce)toast(annonce);annonce=''}
  else if(PASSAGER.includes(x.err)){if(r.env||r.att){if(x.err!='trop_vite')essais++;tEnv=setTimeout(envoyer,x.err=='trop_vite'?11000:Math.min(300000,15000*2**Math.min(essais,4)))}}
@@ -544,6 +545,6 @@ const start=d=>{charger();if(d?.B?.el){B={...d.B,el:d.B.el.map(norm)};pos=d.pos|
  if(API&&inscrit(me())&&me().att&&!me().err)aEnvoyer(3000);
  if(j)appel({a:'liste',jeton:j,corr:1}).then(x=>{if(x.ok){JET=j;ouvrirDistant(x);if(vue=='prof')refresh()}else try{sessionStorage.removeItem('diag-s2-jeton')}catch{}})};
 addEventListener('pagehide',()=>{if(distant&&sale.size)synchro(true);
- else if(API&&!distant&&tEnv&&me().att&&!envoiEnCours){const r=me();appel({a:'envoi',code:B.cc,nom:r.nom,classe:r.classe,data:{nom:r.nom,classe:r.classe,qcm:r.qcm,done:r.done,txt:r.txt,hist:r.hist,dev:r.dev,tr:r.tr},resume:resume(r)},true)}});
+ else if(API&&!distant&&tEnv&&me().att&&!envoiEnCours){const r=me();appel({a:'envoi',appareil:DK,code:B.cc,nom:r.nom,classe:r.classe,data:{nom:r.nom,classe:r.classe,qcm:r.qcm,done:r.done,txt:r.txt,hist:r.hist,dev:r.dev,tr:r.tr},resume:resume(r)},true)}});
 hot?.ready?hot.ready(start):start(hot?.data);
 }
