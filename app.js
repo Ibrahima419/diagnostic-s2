@@ -15,7 +15,7 @@ const TS=['M2','M1','M3','M4','M5','P2','P1','P3','P4','P5','C2','C1','C3','C4',
 TS.forEach(t=>t.q=[...Array(Math.max(0,...t.ch.map(c=>c.q.length))).keys()].flatMap(i=>t.ch.filter(c=>c.q[i]).map(c=>({id:c.id+i,c,d:c.q[i]}))));
 const nom=t=>MA[t.m]+' · '+NV[t.n];
 const NIV=r=>{const c=fold(r?.classe||'');return/term|tle/.test(c)?[1,3,4,5]:/prem|1re|1ere|second|2nde/.test(c)?[2,1,3]:[2,1,3,4,5]};
-const TSV=(r=me())=>TS.filter(t=>NIV(r).includes(t.n)),CHV=(r=me())=>CH.filter(c=>NIV(r).includes(c.n)),SUV=(r=me())=>SU.filter(u=>NIV(r).includes(u.n));
+const VUE=r=>r?NIV(r):ok?[2,1,3,4,5]:NIV(me()),TSV=r=>TS.filter(t=>VUE(r).includes(t.n)),CHV=r=>CH.filter(c=>VUE(r).includes(c.n)),SUV=r=>SU.filter(u=>VUE(r).includes(u.n));
 const lab=u=>(u.k?'Composition · ':'')+nom(u);
 const dur=u=>parseFloat(u.d)||2;
 const chapsSujet=u=>[...new Set(u.ex.flatMap(e=>e.q.map(q=>q.c)))].map(id=>by[id]);
@@ -62,7 +62,7 @@ const ERRS={code:'Code de classe incorrect. Demande-le à ton prof.',appareil:'T
  jeton:'Ta session a expiré. Reconnecte-toi.',inconnu:'Cet élève n’existe plus dans le classeur.',reseau:'Pas de connexion au serveur. Vérifie Internet et réessaie.'};
 const msgErr=e=>ERRS[e]||'Le serveur a refusé la demande ('+e+').';
 async function appel(o,keep){const body=JSON.stringify(o);try{const r=await fetch(API,{method:'POST',body,keepalive:!!keep&&body.length<60000});return await r.json()}catch{return{ok:false,err:'reseau'}}}
-const resume=r=>({tests:Object.fromEntries(TS.map(t=>[t.id,[t.q.filter(q=>r.qcm[q.id]===1).length,t.q.length,r.done[t.id]?1:0,r.tr[t.id]?1:0]])),
+const resume=r=>({tests:Object.fromEntries(TS.map(t=>[t.id,[t.q.filter(q=>r.qcm[q.id]===1).length,t.q.length,r.done[t.id]?1:0,r.tr[t.id]?1:0,t.q.filter(q=>q.id in r.qcm).length]])),
  cours:CH.filter(c=>String(r.txt[c.id]??'').trim()||r.tr[c.id]).map(c=>[c.id,nom(TS.find(t=>t.m==c.m&&t.n==c.n)),plain(c.t),plain(c.th),String(r.txt[c.id]??'').slice(0,4000),r.tr[c.id]?1:0])});
 const inscrit=r=>!!(API&&r.nom&&r.classe&&B.cc&&(r.env||r.att));
 const PASSAGER=['trop_vite','occupe','reseau','serveur'];
@@ -194,7 +194,7 @@ function inscription(){const r=me();return`<section class="hero paper insc"><div
   <div class="row"><button class="go big" type="submit">${modif?'Enregistrer':'Commencer'}</button>${modif?'<button type="button" class="ghost" data-a="annulerModif">Annuler</button>':''}</div>
   <p class="msg" id="imsg" role="status"></p></form></div>${dessin}</div></section>`}
 const tests=()=>{const r=me();return`<div class="w page"><header class="ph"><h1>QCM</h1><p>Si tu ne sais pas, choisis « Je ne sais pas ». Il faut au moins la moyenne pour valider un test.</p></header>
- <div class="cards">${TSV(r).map(t=>{const n=t.q.filter(q=>q.id in r.qcm).length,d=r.done[t.id],o=bons(r,t),ko=aRefaire(r,t);
+ <div class="cards">${TSV().map(t=>{const n=t.q.filter(q=>q.id in r.qcm).length,d=r.done[t.id],o=bons(r,t),ko=aRefaire(r,t);
  return`<a class="card${ko?' arefaire':d?' fait':''}" href="#qcm-${t.id}"><div class="row sp"><span class="mat" data-m="${t.m}">${MA[t.m]}</span><span class="mut small">${NV[t.n]}</span></div><h3>${nom(t)}</h3>
  <p class="mut small">${d?`${o} bonnes réponses sur ${t.q.length}${ko?' : <b class="rouge">à refaire</b>':', validé'}`:n?`${n} réponses sur ${t.q.length}`:`${t.q.length} questions sur ${pl(t.ch.length,'chapitre')}`}</p>
  <div class="bar" aria-hidden="true"><i style="width:${100*(d?1:n/t.q.length)}%"></i></div><span class="cta">${ko?'Refaire':d?'Voir la correction':n?'Reprendre':'Commencer'}</span></a>`}).join('')}</div></div>`};
@@ -226,13 +226,13 @@ function corr(t){const r=me(),o=bons(r,t),ko=aRefaire(r,t);
  return`<div class="st" style="gap:4px"><p><b>${T(d[0])}</b></p><p>${k===1?'Juste : '+T(d[1]):(k?'Ta réponse : '+T(d[k])+'. ':'Tu n’as pas répondu. ')+'Bonne réponse : '+T(d[1])}</p><p class="mut">${T(d[5])}</p></div>`}).join('')}<a href="#cours-${c.id}">Revoir la fiche de cours</a></div></details>`}).join('')}</div>
  <div class="row"><button class="${ko?'go':'ghost'}" data-a="refaire" data-t="${t.id}">Refaire ${ko?'le':'ce'} test</button></div></div>`}
 
-const filtres=(cur,a)=>`<div class="filters" role="group" aria-label="Filtrer">${[['tous','Tout'],...TSV().map(t=>[t.id,nom(t)])].map(([v,l])=>`<button data-a="${a}" data-v="${v}" aria-pressed="${cur==v}">${l}</button>`).join('')}</div>`;
+const filtres=(cur,a,r)=>`<div class="filters" role="group" aria-label="Filtrer">${[['tous','Tout'],...TSV(r).map(t=>[t.id,nom(t)])].map(([v,l])=>`<button data-a="${a}" data-v="${v}" aria-pressed="${cur==v}">${l}</button>`).join('')}</div>`;
 let mpdf='corr';
 const MPDF={corr:['Copie corrigée'],rep:['Réponses de l’élève'],vierge:['Questions vierges']};
 const barrePdf=()=>`<div class="devoir noprint"><div class="st" style="gap:8px;flex:1 1 100%"><b>Exporter en PDF</b><div class="filters" role="radiogroup" aria-label="Type de PDF">${Object.entries(MPDF).map(([k,[l]])=>`<button role="radio" data-a="mpdf" data-v="${k}" aria-checked="${mpdf==k}" aria-pressed="${mpdf==k}">${l}</button>`).join('')}</div></div>
  <button class="go" data-a="pdf">Télécharger le PDF</button>${enHaut?'<button class="ghost" data-a="imprq">Imprimer</button>':''}<span id="pdfmsg" class="small mut" role="status"></span></div>`;
-const questions=()=>{const r=me(),n=CHV(r).filter(c=>r.txt[c.id]?.trim()).length;return`<div class="w page"><header class="ph"><h1>Questions de cours</h1><p>Explique avec tes propres mots. ${n} sur ${CHV(r).length} rédigées.</p>${ok||distant?'':'<div class="alerte"><p><b>Si tu quittes l’onglet pendant que tu écris, c’est 0.</b></p></div>'}</header>${filtres(fq,'fq')}
- ${TSV(r).filter(t=>fq=='tous'||fq==t.id).map(t=>`<section class="st" style="gap:0"><h2>${nom(t)}</h2>${t.ch.map(c=>`<div class="qc"><label for="t-${c.id}">${T(c.th)}<br><span class="mut" style="font-weight:400">${T(c.t)}</span></label><textarea id="t-${c.id}" data-txt="${c.id}"${r.tr[c.id]?' readonly':''}>${esc(r.txt[c.id])}</textarea><span class="saved${r.tr[c.id]?' rouge':''}" id="s-${c.id}">${r.tr[c.id]?'Notée 0':r.txt[c.id]?.trim()?'Rédigée':''}</span></div>`).join('')}</section>`).join('')}</div>`};
+const questions=()=>{const r=me(),n=CHV().filter(c=>r.txt[c.id]?.trim()).length;return`<div class="w page"><header class="ph"><h1>Questions de cours</h1><p>Explique avec tes propres mots. ${n} sur ${CHV().length} rédigées.</p>${ok||distant?'':'<div class="alerte"><p><b>Si tu quittes l’onglet pendant que tu écris, c’est 0.</b></p></div>'}</header>${filtres(fq,'fq')}
+ ${TSV().filter(t=>fq=='tous'||fq==t.id).map(t=>`<section class="st" style="gap:0"><h2>${nom(t)}</h2>${t.ch.map(c=>`<div class="qc"><label for="t-${c.id}">${T(c.th)}<br><span class="mut" style="font-weight:400">${T(c.t)}</span></label><textarea id="t-${c.id}" data-txt="${c.id}"${r.tr[c.id]?' readonly':''}>${esc(r.txt[c.id])}</textarea><span class="saved${r.tr[c.id]?' rouge':''}" id="s-${c.id}">${r.tr[c.id]?'Notée 0':r.txt[c.id]?.trim()?'Rédigée':''}</span></div>`).join('')}</section>`).join('')}</div>`};
 
 const fmt=ms=>{const s=Math.max(0,Math.round(Math.abs(ms)/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+' h ':'')+String(m).padStart(h?2:1,'0')+' min '+String(x).padStart(2,'0')+' s'};
 const reste=(u,d)=>d.start+dur(u)*3600e3-Date.now();
@@ -258,7 +258,7 @@ function tick(){const r=me(),run=SU.map(u=>[u,r.dev[u.id]]).find(([u,d])=>d?.sta
  if(!pill.hidden){pill.innerHTML=`<a href="#sujet-${u.id}" style="color:inherit;text-decoration:none">${esc(lab(u))} · ${esc(txt)}</a>`;pill.classList.toggle('out',ms<=0)}}
 setInterval(tick,1000);
 
-const preV=c=>c.pre.filter(p=>by[p]&&NIV(me()).includes(by[p].n));
+const preV=c=>c.pre.filter(p=>by[p]&&VUE().includes(by[p].n));
 const ouvert=c=>ok||!!me().done[c.m+c.n]&&!me().tr[c.m+c.n];
 const cadenas='<svg class="lk" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><rect x="3.5" y="9" width="13" height="9" rx="2" fill="currentColor"/><path d="M6.5 9V6.5a3.5 3.5 0 0 1 7 0V9" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
 const fiche=c=>{if(!ouvert(c))return`<div class="lock" id="c-${c.id}" aria-disabled="true">${cadenas}<span>${T(c.t)}</span></div>`;
@@ -277,7 +277,7 @@ const cours=()=>{const vt=TSV(),nd=vt.filter(t=>me().done[t.id]).length;return`<
 
 const LEC=typeof LE=='object'?LE:{},XP=typeof W=='object'?W:{},FIG=typeof ILL=='object'?ILL:{};
 let etatT=Object.keys(LEC).some(k=>by[k]?.n>=4)?2:0;
-const chargeT=()=>{if(etatT||!NIV(me()).some(n=>n>=4))return;etatT=1;let n=0;['lecons-t.js','widgets-t.js'].forEach(f=>{const s=document.createElement('script');s.src=f;s.onload=()=>{if(++n==2){etatT=2;draw()}};s.onerror=()=>{etatT=0};document.head.append(s)})};
+const chargeT=()=>{if(etatT||!VUE().some(n=>n>=4))return;etatT=1;let n=0;['lecons-t.js','widgets-t.js'].forEach(f=>{const s=document.createElement('script');s.src=f;s.onload=()=>{if(++n==2){etatT=2;draw()}};s.onerror=()=>{etatT=0};document.head.append(s)})};
 const melange=(id,n)=>{let h=7;for(const c of id)h=(h*31+c.charCodeAt(0))>>>0;const a=[...Array(n).keys()];for(let i=n-1;i>0;i--){h=(h*1103515245+12345)>>>0;const j=(h>>>16)%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const VD=typeof VID=='object'?VID:{};
 const vids=(id,petit)=>{const V=VD[id]||[],h=petit?'h3':'h2',au=x=>x[2]||'Yvan Monka',A=[...new Set(V.map(au))],qui=A.length>1?A.slice(0,-1).join(', ')+' et '+A.at(-1):A[0];return V.length?`<section class="st vids${petit?' petit':''}"><${h}>En vidéo, avec ${esc(qui)}</${h}><div class="vgrid">${V.map(([v,t,x])=>`<a class="vcard" href="https://www.youtube.com/watch?v=${esc(v)}" target="_blank" rel="noopener"><span class="vth"><img src="https://i.ytimg.com/vi/${esc(v)}/mqdefault.jpg" alt="" loading="lazy" width="320" height="180" onerror="this.remove()"><span class="vplay" aria-hidden="true"></span></span><span class="vt">${esc(t)}</span><span class="mut small">${esc(x||'Yvan Monka')} · YouTube</span></a>`).join('')}</div></section>`:''};
@@ -371,7 +371,7 @@ function bilan(r){const tle=NIV(r).includes(4)&&!NIV(r).includes(2),m=tle?[moy(r
  ${lacunes(r)}
  ${r.hist.length?`<section class="st"><h2>Anciens résultats</h2><ul>${r.hist.map(h=>{const t=TS.find(t=>t.id==h.t);return t?`<li>${nom(t)}, ${jour(+h.d)} : ${+h.s} sur ${t.q.length}</li>`:''}).join('')}</ul></section>`:''}`}
 const sansCorr=()=>CORR?'':`<p class="note">Les corrigés ne sont pas chargés. ${API?'Reconnecte-toi à l’espace prof.':'Le fichier corriges.local.js est absent : lance <code>node prive/construire.js</code>.'}</p>`;
-const theorie=r=>`${sansCorr()}${filtres(fq,'fq')}${barrePdf()}${TSV(r).filter(t=>fq=='tous'||fq==t.id).map(t=>`<section class="st" style="gap:0"><h2>${nom(t)}</h2>${t.ch.map(c=>`<div class="qc"><p><b>${T(c.th)}</b></p>${r.txt[c.id]?.trim()?`<p class="ans">${esc(r.txt[c.id])}</p>`:'<p class="mut">Pas de réponse écrite sur le site.</p>'}<div><b>Attendu</b><ul>${AT(c).map(a=>`<li>${T(a)}</li>`).join('')||'<li class="mut">Corrigé indisponible.</li>'}</ul></div><div class="row">${[[0,'Non acquis'],[.5,'Partiel'],[1,'Acquis']].map(([v,l])=>`<button data-a="noter" data-c="${c.id}" data-v="${v}" class="${(r.gt[c.id]??(r.tr[c.id]?0:null))===v?'go':'ghost'}" aria-pressed="${(r.gt[c.id]??(r.tr[c.id]?0:null))===v}">${l}</button>`).join('')}</div></div>`).join('')}</section>`).join('')}`;
+const theorie=r=>`${sansCorr()}${filtres(fq,'fq',r)}${barrePdf()}${TSV(r).filter(t=>fq=='tous'||fq==t.id).map(t=>`<section class="st" style="gap:0"><h2>${nom(t)}</h2>${t.ch.map(c=>`<div class="qc"><p><b>${T(c.th)}</b></p>${r.txt[c.id]?.trim()?`<p class="ans">${esc(r.txt[c.id])}</p>`:'<p class="mut">Pas de réponse écrite sur le site.</p>'}<div><b>Attendu</b><ul>${AT(c).map(a=>`<li>${T(a)}</li>`).join('')||'<li class="mut">Corrigé indisponible.</li>'}</ul></div><div class="row">${[[0,'Non acquis'],[.5,'Partiel'],[1,'Acquis']].map(([v,l])=>`<button data-a="noter" data-c="${c.id}" data-v="${v}" class="${(r.gt[c.id]??(r.tr[c.id]?0:null))===v?'go':'ghost'}" aria-pressed="${(r.gt[c.id]??(r.tr[c.id]?0:null))===v}">${l}</button>`).join('')}</div></div>`).join('')}</section>`).join('')}`;
 const copies=r=>`${sansCorr()}<p class="mut small">Laisse vide ce qui n’a pas été traité : cela ne compte pas.</p><div>${SUV(r).map(u=>`<details id="g-${u.id}"><summary>${lab(u)} <span class="tag" id="tot-${u.id}">${totS(r,u)}</span></summary><div>${u.ex.map((e,i)=>`<section class="ex"><h3>Exercice ${i+1} : ${T(e.t)}</h3>${e.q.map((q,j)=>{const k=u.id+i+j;return`<div class="st" style="gap:6px;padding-bottom:12px"><p><b>${j+1}. ${T(q.e)}</b></p><p class="ans">${T(RC(k))||'<span class="mut">Corrigé indisponible.</span>'}</p><div class="row"><label for="n-${k}">Points sur ${nf(q.p)}</label><input class="pt" id="n-${k}" type="number" inputmode="decimal" min="0" max="${q.p}" step="0.25" data-g="${k}" data-u="${u.id}" value="${esc(r.gs[k])}"></div></div>`}).join('')}</section>`).join('')}</div></details>`).join('')}</div>`;
 const eleves=r=>`<section class="st"><h2>Importer les résultats d’un élève</h2><p>Colle le code envoyé par l’élève.</p>
  <textarea id="imp" aria-label="Code de résultats à importer" placeholder="DS2:…" style="min-height:90px"></textarea><div class="row"><button class="go" data-a="importer">Importer</button></div></section>
