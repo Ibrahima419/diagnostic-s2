@@ -1,6 +1,6 @@
 {
 const $=s=>document.querySelector(s),app=$('#app'),toastEl=$('#toast'),pill=$('#pill');
-const MA={M:'Maths',P:'Physique',C:'Chimie',X:'Physique-Chimie'},NV={2:'Seconde S',1:'Première S2 · semestre 1',3:'Première S2 · semestre 2'};
+const MA={M:'Maths',P:'Physique',C:'Chimie',X:'Physique-Chimie'},NV={2:'Seconde S',1:'Première S2 · semestre 1',3:'Première S2 · semestre 2',4:'Terminale S2 · semestre 1',5:'Terminale S2 · semestre 2'};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* T() : **gras**, [[vecteur]], ^{exposant}, _{indice}, {{num//dén}} */
 const T=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\[\[(.+?)\]\]/g,'<span class="v">$1</span>').replace(/\^\{([^{}]*)\}/g,'<sup>$1</sup>').replace(/_\{([^{}]*)\}/g,'<sub>$1</sub>').replace(/\{\{(.+?)\/\/(.+?)\}\}/g,'<span class="f"><span>$1</span><span>$2</span></span>');
@@ -11,9 +11,11 @@ const pl=(n,a,b=a+'s')=>n+' '+(n>1?b:a);
 const jour=x=>new Date(x).toLocaleDateString('fr-FR',{day:'numeric',month:'long'});
 
 const by=Object.fromEntries(CH.map(c=>[c.id,c]));
-const TS=['M2','M1','M3','P2','P1','P3','C2','C1','C3'].map(id=>({id,m:id[0],n:+id[1],ch:CH.filter(c=>c.m==id[0]&&c.n==id[1])}));
+const TS=['M2','M1','M3','M4','M5','P2','P1','P3','P4','P5','C2','C1','C3','C4','C5'].map(id=>({id,m:id[0],n:+id[1],ch:CH.filter(c=>c.m==id[0]&&c.n==id[1])})).filter(t=>t.ch.length);
 TS.forEach(t=>t.q=[...Array(Math.max(0,...t.ch.map(c=>c.q.length))).keys()].flatMap(i=>t.ch.filter(c=>c.q[i]).map(c=>({id:c.id+i,c,d:c.q[i]}))));
 const nom=t=>MA[t.m]+' · '+NV[t.n];
+const NIV=r=>{const c=fold(r?.classe||'');return/term|tle/.test(c)?[1,3,4,5]:/prem|1re|1ere|second|2nde/.test(c)?[2,1,3]:[2,1,3,4,5]};
+const TSV=(r=me())=>TS.filter(t=>NIV(r).includes(t.n)),CHV=(r=me())=>CH.filter(c=>NIV(r).includes(c.n)),SUV=(r=me())=>SU.filter(u=>NIV(r).includes(u.n));
 const lab=u=>(u.k?'Composition · ':'')+nom(u);
 const dur=u=>parseFloat(u.d)||2;
 const chapsSujet=u=>[...new Set(u.ex.flatMap(e=>e.q.map(q=>q.c)))].map(id=>by[id]);
@@ -27,7 +29,7 @@ let B={el:[vide()],cur:0,nb:3,cc:''},pos={},sec='bilan',fq='tous',fc='tous',cq='
 const me=()=>B.el[B.cur]??(distant?B.el[0]??vide():(B.el[B.cur=0]??=vide()));
 const API=String(window.DIAG_API||'').trim();
 const DK=(()=>{try{let k=localStorage.getItem('diag-s2-appareil');if(!/^[0-9a-f]{32}$/.test(k||'')){k=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('diag-s2-appareil',k)}return k}catch{return''}})();
-const CLASSES=(Array.isArray(window.DIAG_CLASSES)&&window.DIAG_CLASSES.length?window.DIAG_CLASSES:['Seconde','Première']).map(c=>String(c).trim()).filter(Boolean);
+const CLASSES=(Array.isArray(window.DIAG_CLASSES)&&window.DIAG_CLASSES.length?window.DIAG_CLASSES:['Seconde','Première','Terminale']).map(c=>String(c).trim()).filter(Boolean);
 let CORR=null,JET=null,distant=false,local=null,tSync;const sale=new Set;
 const AT=c=>CORR?.at?.[c.id]||[],RC=k=>CORR?.r?.[k]??'';
 const save=()=>{if(distant){sale.add(B.cur);clearTimeout(tSync);tSync=setTimeout(synchro,1200);return}
@@ -56,7 +58,7 @@ function importer(txt){let r;try{r=JSON.parse(unb64(txt.trim().replace(/\s+/g,''
 
 const ERRS={code:'Code de classe incorrect. Demande-le à ton prof.',appareil:'Trop d’élèves portent ce nom dans ta classe. Demande à ton prof.',ferme:'Ton prof n’a pas encore ouvert les envois.',nom:'Écris d’abord ton prénom, en haut de la page.',classe:'Indique ta classe.',
  trop_vite:'Envoi déjà fait il y a quelques secondes. Réessaie dans un moment.',occupe:'Le serveur est occupé. Réessaie dans une minute.',trop_gros:'Tes réponses sont trop longues pour être envoyées.',
- mdp:'Mot de passe incorrect.',bloque:'Trop d’essais incorrects : la connexion est bloquée 10 minutes.',pas_de_mdp:'Aucun mot de passe prof n’est défini : règle-le depuis le menu « Diagnostic S2 » du classeur.',
+ mdp:'Mot de passe incorrect.',bloque:'Trop d’essais incorrects : la connexion est bloquée 10 minutes.',pas_de_mdp:'Aucun mot de passe prof n’est défini : règle-le depuis le menu « Renforcement » du classeur.',
  jeton:'Ta session a expiré. Reconnecte-toi.',inconnu:'Cet élève n’existe plus dans le classeur.',reseau:'Pas de connexion au serveur. Vérifie Internet et réessaie.'};
 const msgErr=e=>ERRS[e]||'Le serveur a refusé la demande ('+e+').';
 async function appel(o,keep){const body=JSON.stringify(o);try{const r=await fetch(API,{method:'POST',body,keepalive:!!keep&&body.length<60000});return await r.json()}catch{return{ok:false,err:'reseau'}}}
@@ -167,14 +169,14 @@ const dessin=`<svg class="dessin" viewBox="0 0 440 360" role="img" aria-label="U
   <path d="M330 290h26l-13 30z" fill="#f4d8b0"/><path d="M339 310h8l-4 10z" fill="#18206b"/>
  </g>
 </svg>`;
-function accueil(){const r=me(),t=TS.find(t=>!r.done[t.id]||aRefaire(r,t)),nd=TS.filter(t=>r.done[t.id]&&reussi(r,t)).length,nt=CH.filter(c=>r.txt[c.id]?.trim()).length,ns=SU.filter(u=>r.dev[u.id]?.fin).length;
+function accueil(){const r=me(),ts=TSV(r),cs=CHV(r),ss=SUV(r),t=ts.find(t=>!r.done[t.id]||aRefaire(r,t)),nd=ts.filter(t=>r.done[t.id]&&reussi(r,t)).length,nt=cs.filter(c=>r.txt[c.id]?.trim()).length,ns=ss.filter(u=>r.dev[u.id]?.fin).length;
  const debut=!Object.keys(r.qcm).length&&!nt&&!ns;
  const cta=t?`<a class="btn go big" href="#qcm-${t.id}">${aRefaire(r,t)?'Refaire':t.q.some(q=>q.id in r.qcm)?'Reprendre':debut?'Commencer':'Continuer'} : QCM ${nom(t)}</a>`
-  :nt<CH.length?'<a class="btn go big" href="#questions">Continuer : questions de cours</a>':'<a class="btn go big" href="#sujets">Continuer : choisir un sujet</a>';
- const et=[['QCM','Des questions à choix multiples pour voir ce que tu sais déjà.',nd,TS.length,'tests validés','#tests'],
-  ['Questions de cours','Explique une notion du cours avec tes propres mots.',nt,CH.length,'réponses rédigées','#questions'],
-  ['Sujets','Un vrai devoir à rédiger sur feuille, chrono lancé.',ns,SU.length,'copies rédigées','#sujets']];
- const cur=t?0:nt<CH.length?1:2;
+  :nt<cs.length?'<a class="btn go big" href="#questions">Continuer : questions de cours</a>':'<a class="btn go big" href="#sujets">Continuer : choisir un sujet</a>';
+ const et=[['QCM','Des questions à choix multiples pour voir ce que tu sais déjà.',nd,ts.length,'tests validés','#tests'],
+  ['Questions de cours','Explique une notion du cours avec tes propres mots.',nt,cs.length,'réponses rédigées','#questions'],
+  ['Sujets','Un vrai devoir à rédiger sur feuille, chrono lancé.',ns,ss.length,'copies rédigées','#sujets']];
+ const cur=t?0:nt<cs.length?1:2;
  return`<section class="hero paper"><div class="w hgrid">
  <div class="st" style="gap:18px"><p class="hello">${r.nom?'Bonjour '+esc(r.nom)+' !':'Bienvenue !'}</p><h1>Fais le point en maths, physique et chimie</h1>
  <p class="lead">Réponds seul, sans cours ni téléphone.</p>
@@ -192,7 +194,7 @@ function inscription(){const r=me();return`<section class="hero paper insc"><div
   <div class="row"><button class="go big" type="submit">${modif?'Enregistrer':'Commencer'}</button>${modif?'<button type="button" class="ghost" data-a="annulerModif">Annuler</button>':''}</div>
   <p class="msg" id="imsg" role="status"></p></form></div>${dessin}</div></section>`}
 const tests=()=>{const r=me();return`<div class="w page"><header class="ph"><h1>QCM</h1><p>Si tu ne sais pas, choisis « Je ne sais pas ». Il faut au moins la moyenne pour valider un test.</p></header>
- <div class="cards">${TS.map(t=>{const n=t.q.filter(q=>q.id in r.qcm).length,d=r.done[t.id],o=bons(r,t),ko=aRefaire(r,t);
+ <div class="cards">${TSV(r).map(t=>{const n=t.q.filter(q=>q.id in r.qcm).length,d=r.done[t.id],o=bons(r,t),ko=aRefaire(r,t);
  return`<a class="card${ko?' arefaire':d?' fait':''}" href="#qcm-${t.id}"><div class="row sp"><span class="mat" data-m="${t.m}">${MA[t.m]}</span><span class="mut small">${NV[t.n]}</span></div><h3>${nom(t)}</h3>
  <p class="mut small">${d?`${o} bonnes réponses sur ${t.q.length}${ko?' : <b class="rouge">à refaire</b>':', validé'}`:n?`${n} réponses sur ${t.q.length}`:`${t.q.length} questions sur ${pl(t.ch.length,'chapitre')}`}</p>
  <div class="bar" aria-hidden="true"><i style="width:${100*(d?1:n/t.q.length)}%"></i></div><span class="cta">${ko?'Refaire':d?'Voir la correction':n?'Reprendre':'Commencer'}</span></a>`}).join('')}</div></div>`};
@@ -224,13 +226,13 @@ function corr(t){const r=me(),o=bons(r,t),ko=aRefaire(r,t);
  return`<div class="st" style="gap:4px"><p><b>${T(d[0])}</b></p><p>${k===1?'Juste : '+T(d[1]):(k?'Ta réponse : '+T(d[k])+'. ':'Tu n’as pas répondu. ')+'Bonne réponse : '+T(d[1])}</p><p class="mut">${T(d[5])}</p></div>`}).join('')}<a href="#cours-${c.id}">Revoir la fiche de cours</a></div></details>`}).join('')}</div>
  <div class="row"><button class="${ko?'go':'ghost'}" data-a="refaire" data-t="${t.id}">Refaire ${ko?'le':'ce'} test</button></div></div>`}
 
-const filtres=(cur,a)=>`<div class="filters" role="group" aria-label="Filtrer">${[['tous','Tout'],...TS.map(t=>[t.id,nom(t)])].map(([v,l])=>`<button data-a="${a}" data-v="${v}" aria-pressed="${cur==v}">${l}</button>`).join('')}</div>`;
+const filtres=(cur,a)=>`<div class="filters" role="group" aria-label="Filtrer">${[['tous','Tout'],...TSV().map(t=>[t.id,nom(t)])].map(([v,l])=>`<button data-a="${a}" data-v="${v}" aria-pressed="${cur==v}">${l}</button>`).join('')}</div>`;
 let mpdf='corr';
 const MPDF={corr:['Copie corrigée'],rep:['Réponses de l’élève'],vierge:['Questions vierges']};
 const barrePdf=()=>`<div class="devoir noprint"><div class="st" style="gap:8px;flex:1 1 100%"><b>Exporter en PDF</b><div class="filters" role="radiogroup" aria-label="Type de PDF">${Object.entries(MPDF).map(([k,[l]])=>`<button role="radio" data-a="mpdf" data-v="${k}" aria-checked="${mpdf==k}" aria-pressed="${mpdf==k}">${l}</button>`).join('')}</div></div>
  <button class="go" data-a="pdf">Télécharger le PDF</button>${enHaut?'<button class="ghost" data-a="imprq">Imprimer</button>':''}<span id="pdfmsg" class="small mut" role="status"></span></div>`;
-const questions=()=>{const r=me(),n=CH.filter(c=>r.txt[c.id]?.trim()).length;return`<div class="w page"><header class="ph"><h1>Questions de cours</h1><p>Explique avec tes propres mots. ${n} sur ${CH.length} rédigées.</p>${ok||distant?'':'<div class="alerte"><p><b>Si tu quittes l’onglet pendant que tu écris, c’est 0.</b></p></div>'}</header>${filtres(fq,'fq')}
- ${TS.filter(t=>fq=='tous'||fq==t.id).map(t=>`<section class="st" style="gap:0"><h2>${nom(t)}</h2>${t.ch.map(c=>`<div class="qc"><label for="t-${c.id}">${T(c.th)}<br><span class="mut" style="font-weight:400">${T(c.t)}</span></label><textarea id="t-${c.id}" data-txt="${c.id}"${r.tr[c.id]?' readonly':''}>${esc(r.txt[c.id])}</textarea><span class="saved${r.tr[c.id]?' rouge':''}" id="s-${c.id}">${r.tr[c.id]?'Notée 0':r.txt[c.id]?.trim()?'Rédigée':''}</span></div>`).join('')}</section>`).join('')}</div>`};
+const questions=()=>{const r=me(),n=CHV(r).filter(c=>r.txt[c.id]?.trim()).length;return`<div class="w page"><header class="ph"><h1>Questions de cours</h1><p>Explique avec tes propres mots. ${n} sur ${CHV(r).length} rédigées.</p>${ok||distant?'':'<div class="alerte"><p><b>Si tu quittes l’onglet pendant que tu écris, c’est 0.</b></p></div>'}</header>${filtres(fq,'fq')}
+ ${TSV(r).filter(t=>fq=='tous'||fq==t.id).map(t=>`<section class="st" style="gap:0"><h2>${nom(t)}</h2>${t.ch.map(c=>`<div class="qc"><label for="t-${c.id}">${T(c.th)}<br><span class="mut" style="font-weight:400">${T(c.t)}</span></label><textarea id="t-${c.id}" data-txt="${c.id}"${r.tr[c.id]?' readonly':''}>${esc(r.txt[c.id])}</textarea><span class="saved${r.tr[c.id]?' rouge':''}" id="s-${c.id}">${r.tr[c.id]?'Notée 0':r.txt[c.id]?.trim()?'Rédigée':''}</span></div>`).join('')}</section>`).join('')}</div>`};
 
 const fmt=ms=>{const s=Math.max(0,Math.round(Math.abs(ms)/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+' h ':'')+String(m).padStart(h?2:1,'0')+' min '+String(x).padStart(2,'0')+' s'};
 const reste=(u,d)=>d.start+dur(u)*3600e3-Date.now();
@@ -239,7 +241,7 @@ const carteS=u=>{const r=me(),d=r.dev[u.id]||{},g=noteS(r,u),cs=chapsSujet(u);
  return`<a class="card${d.fin||g!=null?' fait':''}" href="#sujet-${u.id}"><div class="row sp"><span class="mat" data-m="${u.m}">${MA[u.m]}</span><span class="mut small">${NV[u.n]}</span></div><h3>${lab(u)}</h3>
  <p class="mut small">${dur(u)} h · ${pl(u.ex.length,'exercice')} · ${pl(cs.length,'chapitre')}</p>${st?`<div>${st}</div>`:''}<span class="cta">${d.start&&!d.fin?'Reprendre le devoir':'Voir le sujet'}</span></a>`};
 const sujets=()=>`<div class="w page"><header class="ph"><h1>Sujets et compositions</h1><p>Lance le chrono et rédige sur feuille, sans documents. Remets ta copie à ton prof.</p></header>
- ${[[0,'Sujets par matière'],[1,'Compositions']].map(([k,l])=>`<section class="st"><h2>${l}</h2><div class="cards">${SU.filter(u=>!!u.k==!!k).map(carteS).join('')}</div></section>`).join('')}</div>`;
+ ${[[0,'Sujets par matière'],[1,'Compositions']].map(([k,l])=>`<section class="st"><h2>${l}</h2><div class="cards">${SUV().filter(u=>!!u.k==!!k).map(carteS).join('')}</div></section>`).join('')}</div>`;
 function sujet(id){const u=SU.find(u=>u.id==id);if(!u)return sujets();const r=me(),d=r.dev[u.id]||{};
  const ctl=!d.start?`<div><b>Prêt ?</b></div><button class="go" data-a="chrono" data-u="${u.id}">Lancer le chrono</button>`
  :!d.fin?`<div class="st" style="gap:2px"><span class="mut small">Temps restant</span><span class="chrono" id="chrono" data-u="${u.id}">${fmt(reste(u,d))}</span></div><button class="go" data-a="rendre" data-u="${u.id}">J’ai terminé ma copie</button><button class="ghost" data-a="annuler" data-u="${u.id}">Annuler le chrono</button>`
@@ -256,23 +258,26 @@ function tick(){const r=me(),run=SU.map(u=>[u,r.dev[u.id]]).find(([u,d])=>d?.sta
  if(!pill.hidden){pill.innerHTML=`<a href="#sujet-${u.id}" style="color:inherit;text-decoration:none">${esc(lab(u))} · ${esc(txt)}</a>`;pill.classList.toggle('out',ms<=0)}}
 setInterval(tick,1000);
 
+const preV=c=>c.pre.filter(p=>by[p]&&NIV(me()).includes(by[p].n));
 const ouvert=c=>ok||!!me().done[c.m+c.n]&&!me().tr[c.m+c.n];
 const cadenas='<svg class="lk" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><rect x="3.5" y="9" width="13" height="9" rx="2" fill="currentColor"/><path d="M6.5 9V6.5a3.5 3.5 0 0 1 7 0V9" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
 const fiche=c=>{if(!ouvert(c))return`<div class="lock" id="c-${c.id}" aria-disabled="true">${cadenas}<span>${T(c.t)}</span></div>`;
  const e=etat(score(me(),c));
  if(LEC[c.id])return`<a class="lrow" id="c-${c.id}" href="#lecon-${c.id}"><span>${T(c.t)}</span>${e[0]?`<span class="tag ${e[0]}">${e[1]}</span>`:''}<span class="tag lil">Leçon illustrée</span><span class="go2" aria-hidden="true">›</span></a>`;
- return`<details id="c-${c.id}"><summary>${T(c.t)} ${e[0]?`<span class="tag ${e[0]}">${e[1]}</span>`:''}</summary><div>${c.pre.length?`<p class="mut">À savoir avant : ${c.pre.map(p=>`<a href="#cours-${p}">${T(by[p].t)}</a>`).join(', ')}.</p>`:''}<ul>${c.c.map(x=>`<li>${T(x)}</li>`).join('')}</ul><p><b>Exemple.</b> ${T(c.ex)}</p><p class="note"><b>Attention.</b> ${T(c.pi)}</p>${vids(c.id,1)}</div></details>`};
+ return`<details id="c-${c.id}"><summary>${T(c.t)} ${e[0]?`<span class="tag ${e[0]}">${e[1]}</span>`:''}</summary><div>${preV(c).length?`<p class="mut">À savoir avant : ${preV(c).map(p=>`<a href="#cours-${p}">${T(by[p].t)}</a>`).join(', ')}.</p>`:''}<ul>${c.c.map(x=>`<li>${T(x)}</li>`).join('')}</ul><p><b>Exemple.</b> ${T(c.ex)}</p><p class="note"><b>Attention.</b> ${T(c.pi)}</p>${vids(c.id,1)}</div></details>`};
 const texteCh=c=>fold(ouvert(c)?[c.t,...c.c,c.ex,c.pi].join(' '):c.t);
-const listeCours=()=>{const q=fold(cq).trim(),f=c=>!q||texteCh(c).includes(q);const ts=TS.filter(t=>(fc=='tous'||fc==t.id)&&t.ch.some(f));
+const listeCours=()=>{const q=fold(cq).trim(),f=c=>!q||texteCh(c).includes(q);const ts=TSV().filter(t=>(fc=='tous'||fc==t.id)&&t.ch.some(f));
  return ts.length?ts.map(t=>{const o=ok||me().done[t.id],n=t.q.filter(q=>q.id in me().qcm).length;
   return`<section class="st" style="gap:6px"><div class="row sp"><h2>${nom(t)}</h2>${o?'':'<span class="tag">Verrouillé</span>'}</div>
   ${o?'':`<div class="verrou"><p>Ces fiches s’ouvriront quand tu auras terminé le QCM ${nom(t)}${n?` (${n} réponses sur ${t.q.length})`:''}.</p><a class="btn go" href="#qcm-${t.id}">${n?'Reprendre':'Passer'} le QCM</a></div>`}
   <div>${t.ch.filter(f).map(fiche).join('')}</div></section>`}).join(''):`<p class="note">Aucune fiche ne contient « ${esc(cq)} ».</p>`};
-const cours=()=>{const nd=TS.filter(t=>me().done[t.id]).length;return`<div class="w page"><header class="ph"><h1>Cours</h1>
- ${ok?'<p class="note">Espace prof ouvert : toutes les fiches sont visibles.</p>':nd<TS.length?`<p class="note">Les fiches s’ouvrent après le QCM de leur matière. ${pl(nd,'QCM terminé','QCM terminés')} sur ${TS.length}.</p>`:''}</header>
+const cours=()=>{const vt=TSV(),nd=vt.filter(t=>me().done[t.id]).length;return`<div class="w page"><header class="ph"><h1>Cours</h1>
+ ${ok?'<p class="note">Espace prof ouvert : toutes les fiches sont visibles.</p>':nd<vt.length?`<p class="note">Les fiches s’ouvrent après le QCM de leur matière. ${pl(nd,'QCM terminé','QCM terminés')} sur ${vt.length}.</p>`:''}</header>
  <div class="row"><input class="search" id="cq" type="search" value="${esc(cq)}" placeholder="Chercher : discriminant, mole, Coulomb…" aria-label="Chercher dans les fiches"></div>${filtres(fc,'fc')}<div id="liste" class="st" style="gap:28px">${listeCours()}</div></div>`};
 
 const LEC=typeof LE=='object'?LE:{},XP=typeof W=='object'?W:{},FIG=typeof ILL=='object'?ILL:{};
+let etatT=Object.keys(LEC).some(k=>by[k]?.n>=4)?2:0;
+const chargeT=()=>{if(etatT||!NIV(me()).some(n=>n>=4))return;etatT=1;let n=0;['lecons-t.js','widgets-t.js'].forEach(f=>{const s=document.createElement('script');s.src=f;s.onload=()=>{if(++n==2){etatT=2;draw()}};s.onerror=()=>{etatT=0};document.head.append(s)})};
 const melange=(id,n)=>{let h=7;for(const c of id)h=(h*31+c.charCodeAt(0))>>>0;const a=[...Array(n).keys()];for(let i=n-1;i>0;i--){h=(h*1103515245+12345)>>>0;const j=(h>>>16)%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const VD=typeof VID=='object'?VID:{};
 const vids=(id,petit)=>{const V=VD[id]||[],h=petit?'h3':'h2',au=x=>x[2]||'Yvan Monka',A=[...new Set(V.map(au))],qui=A.length>1?A.slice(0,-1).join(', ')+' et '+A.at(-1):A[0];return V.length?`<section class="st vids${petit?' petit':''}"><${h}>En vidéo, avec ${esc(qui)}</${h}><div class="vgrid">${V.map(([v,t,x])=>`<a class="vcard" href="https://www.youtube.com/watch?v=${esc(v)}" target="_blank" rel="noopener"><span class="vth"><img src="https://i.ytimg.com/vi/${esc(v)}/mqdefault.jpg" alt="" loading="lazy" width="320" height="180" onerror="this.remove()"><span class="vplay" aria-hidden="true"></span></span><span class="vt">${esc(t)}</span><span class="mut small">${esc(x||'Yvan Monka')} · YouTube</span></a>`).join('')}</div></section>`:''};
@@ -296,13 +301,13 @@ const fx=l=>REL.test(l)&&(l.replace(/\[\[.+?\]\]|[\^_]\{[^{}]*\}/g,' ').match(/[
 const aRetenir=c=>`<section class="memo" data-m="${c.m}"><h2><span>À retenir</span></h2><div class="mgrid">${c.c.map(x=>{const r=memo(x);
  return`<article class="mc">${r.t?`<h3>${T(r.t)}</h3>`:''}${r.k?`<p class="mk">${T(r.k)}</p>`:''}<ul>${r.L.map(l=>`<li${fx(l)?' class="fx"':/^Attention/.test(l)?' class="att"':''}>${T(l)}</li>`).join('')}</ul></article>`}).join('')}
  ${c.ex?`<article class="mc mex"><h3>Exemple</h3><p>${T(c.ex)}</p></article>`:''}${c.pi?`<article class="mc mpi"><h3>Piège</h3><p>${T(c.pi)}</p></article>`:''}</div></section>`;
-function lecon(id){const c=by[id],L=LEC[id];if(!c||!L)return cours();const t=TS.find(t=>t.m==c.m&&t.n==c.n);
+function lecon(id){const c=by[id],L=LEC[id];if(c&&!L&&etatT==1)return'<div class="w page"><p class="mut">Chargement…</p></div>';if(!c||!L)return cours();const t=TS.find(t=>t.m==c.m&&t.n==c.n);
  if(!ouvert(c))return`<div class="w page"><a class="back" href="#cours">‹ Tous les cours</a><header class="ph"><h1>${T(c.t)}</h1></header><div class="verrou"><p>Cette leçon s’ouvrira quand tu auras terminé le QCM ${nom(t)}.</p><a class="btn go" href="#qcm-${t.id}">Passer le QCM</a></div></div>`;
  const k=t.ch.indexOf(c),av=t.ch[k-1],ap=t.ch[k+1],e=etat(score(me(),c));
  const bloc=b=>`<section class="lbloc${b.fig?' afig':''}"><div class="ltxt"><h2>${T(b.t)}</h2>${(b.p||[]).map(x=>`<p>${T(x)}</p>`).join('')}${b.ol?`<ol class="lsteps">${b.ol.map(x=>`<li><span>${T(x)}</span></li>`).join('')}</ol>`:''}</div>${b.fig?`<figure class="lfig">${FIG[b.fig]||''}</figure>`:''}${b.w?`<div class="wbox" data-w="${b.w}"></div>`:''}</section>`;
  return`<div class="lecon"><header class="lhero paper"><div class="w st" style="gap:14px"><a class="back" href="#cours">‹ Tous les cours</a>
  <div class="row"><span class="mat" data-m="${c.m}">${MA[c.m]}</span><span class="mut">${NV[c.n]}</span>${e[0]?`<span class="tag ${e[0]}">${e[1]}</span>`:''}</div><h1>${T(c.t)}</h1><p class="idee">${T(L.idee)}</p>
- ${c.pre.length?`<p class="mut small">À savoir avant : ${c.pre.map(p=>`<a href="#cours-${p}">${T(by[p].t)}</a>`).join(', ')}.</p>`:''}</div></header>
+ ${preV(c).length?`<p class="mut small">À savoir avant : ${preV(c).map(p=>`<a href="#cours-${p}">${T(by[p].t)}</a>`).join(', ')}.</p>`:''}</div></header>
  <div class="w page">${L.blocs.map(bloc).join('')}
  ${L.lecture?`<section class="st"><h2>${T(L.lecture.t)}</h2><div class="lread">${L.lecture.rows.map(([f,s,u])=>`<div><b>${T(f)}</b><span>${T(s)}</span><span class="mut">${T(u)}</span></div>`).join('')}</div></section>`:''}
  ${L.guide?`<section class="lguide st"><h2>Exemple guidé</h2><p class="q">${T(L.guide.enonce)}</p><ol>${L.guide.etapes.map(([f,p],i)=>`<li ${i?'hidden':''}><b>${T(f)}</b><span class="mut">${T(p)}</span></li>`).join('')}</ol><div class="row"><button class="go" data-a="etape">Étape suivante</button><button class="ghost" data-a="etapes">Tout afficher</button></div></section>`:''}
@@ -350,27 +355,28 @@ function activiteVue(){clearTimeout(tSV);
  <section class="st"><div class="row sp"><h2>Journal</h2><select id="jf" aria-label="Filtrer le journal"><option value="">Tous les élèves</option>${noms.map(n=>`<option${n==jf?' selected':''}>${esc(n)}</option>`).join('')}</select></div>
  ${J.length?`<ul class="journal">${J.map(l=>`<li><span class="mut small">${ilya(loc(l[0]))}</span><span><b>${esc(l[2])}</b> ${esc(l[3].charAt(0).toLowerCase()+l[3].slice(1))}${l[4]?` : ${esc(l[4])}`:''}</span></li>`).join('')}</ul>`:'<p class="mut">Rien pour l’instant.</p>'}</section>`}
 const classe=()=>{const cl=[...new Set(B.el.map(e=>e.classe))];
- return`${cl.map(c=>`<section class="st" style="gap:0"><h2 style="margin-bottom:8px">${esc(c||'Sans classe')}</h2>${B.el.map((e,i)=>[e,i]).filter(([e])=>e.classe==c).map(([e,i])=>{const nd=TS.filter(t=>e.done[t.id]).length,nt=CH.filter(x=>String(e.txt[x.id]??'').trim()).length;
- return`<div class="el${i==B.cur?' cur':''}"><div><b>${esc(e.nom||'Élève sans nom')}</b>${i==B.cur?' <span class="tag A">Élève affiché</span>':''}<br><span class="mut small">${nd} QCM sur ${TS.length} · ${nt} réponses de cours · envoyé le ${jour(e.date)} à ${heure(e.date)}</span></div><div class="row">${i==B.cur?'':`<button class="ghost" data-a="choisir" data-i="${i}">Ouvrir</button>`}<button class="ghost" data-a="supprD" data-i="${i}">Supprimer</button></div></div>`}).join('')}</section>`).join('')}`};
+ return`${cl.map(c=>`<section class="st" style="gap:0"><h2 style="margin-bottom:8px">${esc(c||'Sans classe')}</h2>${B.el.map((e,i)=>[e,i]).filter(([e])=>e.classe==c).map(([e,i])=>{const nd=TSV(e).filter(t=>e.done[t.id]).length,nt=CHV(e).filter(x=>String(e.txt[x.id]??'').trim()).length;
+ return`<div class="el${i==B.cur?' cur':''}"><div><b>${esc(e.nom||'Élève sans nom')}</b>${i==B.cur?' <span class="tag A">Élève affiché</span>':''}<br><span class="mut small">${nd} QCM sur ${TSV(e).length} · ${nt} réponses de cours · envoyé le ${jour(e.date)} à ${heure(e.date)}</span></div><div class="row">${i==B.cur?'':`<button class="ghost" data-a="choisir" data-i="${i}">Ouvrir</button>`}<button class="ghost" data-a="supprD" data-i="${i}">Supprimer</button></div></div>`}).join('')}</section>`).join('')}`};
 function lacunes(r){const f=CH.map(c=>[c,score(r,c)]).filter(x=>x[1]!=null&&x[1]<.75).sort((a,b)=>a[1]-b[1]);
  return`<section class="st"><h2>Les lacunes en détail</h2>${f.length?`<div>${f.map(([c,s])=>{const e=etat(s),su=[];
   SU.forEach(u=>u.ex.forEach((x,i)=>x.q.forEach((q,j)=>{const v=r.gs[u.id+i+j];if(q.c==c.id&&v!=null&&v!==''&&+v<q.p)su.push(`<li>${lab(u)}, ${nf(+v)} sur ${nf(q.p)} : ${T(q.e)}</li>`)})));
   return`<details id="l-${c.id}"><summary>${T(c.t)} <span class="mut" style="font-weight:400">(${MA[c.m]}, ${NV[c.n]})</span> <span class="tag ${e[0]}">${e[1]}</span></summary><div><ul>${fini(r,c)?c.q.map((d,i)=>{const k=r.qcm[c.id+i];return k===1?'':`<li><b>${T(d[0])}</b><br>${k?'Réponse donnée : '+T(d[k])+'.':'Sans réponse.'} Bonne réponse : ${T(d[1])}<br><span class="mut">${T(d[5])}</span></li>`}).join(''):''}${r.gt[c.id]!=null&&r.gt[c.id]<1?`<li><b>Question de cours ${r.gt[c.id]?'partielle':'non acquise'}.</b> À savoir : ${AT(c).map(T).join(' ; ')}.</li>`:''}${su.join('')}</ul></div></details>`}).join('')}</div>`:'<p>Aucun chapitre faible parmi ceux qui sont évalués.</p>'}</section>`}
-function bilan(r){const m=[moy(r,c=>c.n==2),moy(r,c=>c.n!=2)],tot=CH.filter(c=>score(r,c)!=null).length;
+function bilan(r){const tle=NIV(r).includes(4)&&!NIV(r).includes(2),m=tle?[moy(r,c=>c.n==1||c.n==3),moy(r,c=>c.n>3)]:[moy(r,c=>c.n==2),moy(r,c=>c.n==1||c.n==3)],tot=CHV(r).filter(c=>score(r,c)!=null).length;
  if(!tot)return`<p class="note">Aucun résultat pour ${esc(r.nom||'cet élève')}.</p>`;
- const avis=m[0]==null||m[1]==null?'Il manque un des deux niveaux pour conclure. Fais passer les tests de seconde et de première.':m[0]<10?'Les bases de seconde ne sont pas solides. Commence par elles : le travail de première en dépend.':m[1]<10?'La seconde tient, c’est la première qui bloque. Travaille directement les chapitres de l’année.':'Le niveau général est correct. Cible les chapitres faibles et entraîne l’élève sur des sujets longs.';
- return`<p class="verdict">${avis}</p><div class="kpi">${TS.map(t=>{const x=moy(r,c=>c.m==t.m&&c.n==t.n);return`<div class="${x!=null&&x<10?'low':''}"><b>${x==null?'–':nf(x)+'/20'}</b><span class="small">${nom(t)}</span></div>`}).join('')}</div>
- <p class="mut small">${tot} chapitres évalués sur ${CH.length}.</p>${legende}
+ const [a,b]=tle?['première','terminale']:['seconde','première'];
+ const avis=m[0]==null||m[1]==null?`Il manque un des deux niveaux pour conclure. Fais passer les tests de ${a} et de ${b}.`:m[0]<10?`Les bases de ${a} ne sont pas solides. Commence par elles : le travail de ${b} en dépend.`:m[1]<10?`La ${a} tient, c’est la ${b} qui bloque. Travaille directement les chapitres de l’année.`:'Le niveau général est correct. Cible les chapitres faibles et entraîne l’élève sur des sujets longs.';
+ return`<p class="verdict">${avis}</p><div class="kpi">${TSV(r).map(t=>{const x=moy(r,c=>c.m==t.m&&c.n==t.n);return`<div class="${x!=null&&x<10?'low':''}"><b>${x==null?'–':nf(x)+'/20'}</b><span class="small">${nom(t)}</span></div>`}).join('')}</div>
+ <p class="mut small">${tot} chapitres évalués sur ${CHV(r).length}.</p>${legende}
  ${TS.filter(t=>t.ch.some(c=>score(r,c)!=null)).map(t=>`<section><h2>${nom(t)}</h2>${t.ch.map(c=>{const s=score(r,c),e=etat(s),f=fini(r,c),b=f?c.q.filter((_,i)=>!r.qcm[c.id+i]).length:0,x=f?c.q.length-b-okq(r,c):0;return`<div class="ln"><span>${T(c.t)}${f&&(x||b)?`<br><span class="mut" style="font-size:14px">${[x?pl(x,'erreur'):'',b?b+' sans réponse':''].filter(Boolean).join(', ')}</span>`:''}</span><span class="bar"><i style="width:${100*(s||0)}%"></i></span><span class="tag ${e[0]}">${e[1]}</span></div>`}).join('')}</section>`).join('')}
  ${lacunes(r)}
  ${r.hist.length?`<section class="st"><h2>Anciens résultats</h2><ul>${r.hist.map(h=>{const t=TS.find(t=>t.id==h.t);return t?`<li>${nom(t)}, ${jour(+h.d)} : ${+h.s} sur ${t.q.length}</li>`:''}).join('')}</ul></section>`:''}`}
 const sansCorr=()=>CORR?'':`<p class="note">Les corrigés ne sont pas chargés. ${API?'Reconnecte-toi à l’espace prof.':'Le fichier corriges.local.js est absent : lance <code>node prive/construire.js</code>.'}</p>`;
-const theorie=r=>`${sansCorr()}${filtres(fq,'fq')}${barrePdf()}${TS.filter(t=>fq=='tous'||fq==t.id).map(t=>`<section class="st" style="gap:0"><h2>${nom(t)}</h2>${t.ch.map(c=>`<div class="qc"><p><b>${T(c.th)}</b></p>${r.txt[c.id]?.trim()?`<p class="ans">${esc(r.txt[c.id])}</p>`:'<p class="mut">Pas de réponse écrite sur le site.</p>'}<div><b>Attendu</b><ul>${AT(c).map(a=>`<li>${T(a)}</li>`).join('')||'<li class="mut">Corrigé indisponible.</li>'}</ul></div><div class="row">${[[0,'Non acquis'],[.5,'Partiel'],[1,'Acquis']].map(([v,l])=>`<button data-a="noter" data-c="${c.id}" data-v="${v}" class="${(r.gt[c.id]??(r.tr[c.id]?0:null))===v?'go':'ghost'}" aria-pressed="${(r.gt[c.id]??(r.tr[c.id]?0:null))===v}">${l}</button>`).join('')}</div></div>`).join('')}</section>`).join('')}`;
-const copies=r=>`${sansCorr()}<p class="mut small">Laisse vide ce qui n’a pas été traité : cela ne compte pas.</p><div>${SU.map(u=>`<details id="g-${u.id}"><summary>${lab(u)} <span class="tag" id="tot-${u.id}">${totS(r,u)}</span></summary><div>${u.ex.map((e,i)=>`<section class="ex"><h3>Exercice ${i+1} : ${T(e.t)}</h3>${e.q.map((q,j)=>{const k=u.id+i+j;return`<div class="st" style="gap:6px;padding-bottom:12px"><p><b>${j+1}. ${T(q.e)}</b></p><p class="ans">${T(RC(k))||'<span class="mut">Corrigé indisponible.</span>'}</p><div class="row"><label for="n-${k}">Points sur ${nf(q.p)}</label><input class="pt" id="n-${k}" type="number" inputmode="decimal" min="0" max="${q.p}" step="0.25" data-g="${k}" data-u="${u.id}" value="${esc(r.gs[k])}"></div></div>`}).join('')}</section>`).join('')}</div></details>`).join('')}</div>`;
+const theorie=r=>`${sansCorr()}${filtres(fq,'fq')}${barrePdf()}${TSV(r).filter(t=>fq=='tous'||fq==t.id).map(t=>`<section class="st" style="gap:0"><h2>${nom(t)}</h2>${t.ch.map(c=>`<div class="qc"><p><b>${T(c.th)}</b></p>${r.txt[c.id]?.trim()?`<p class="ans">${esc(r.txt[c.id])}</p>`:'<p class="mut">Pas de réponse écrite sur le site.</p>'}<div><b>Attendu</b><ul>${AT(c).map(a=>`<li>${T(a)}</li>`).join('')||'<li class="mut">Corrigé indisponible.</li>'}</ul></div><div class="row">${[[0,'Non acquis'],[.5,'Partiel'],[1,'Acquis']].map(([v,l])=>`<button data-a="noter" data-c="${c.id}" data-v="${v}" class="${(r.gt[c.id]??(r.tr[c.id]?0:null))===v?'go':'ghost'}" aria-pressed="${(r.gt[c.id]??(r.tr[c.id]?0:null))===v}">${l}</button>`).join('')}</div></div>`).join('')}</section>`).join('')}`;
+const copies=r=>`${sansCorr()}<p class="mut small">Laisse vide ce qui n’a pas été traité : cela ne compte pas.</p><div>${SUV(r).map(u=>`<details id="g-${u.id}"><summary>${lab(u)} <span class="tag" id="tot-${u.id}">${totS(r,u)}</span></summary><div>${u.ex.map((e,i)=>`<section class="ex"><h3>Exercice ${i+1} : ${T(e.t)}</h3>${e.q.map((q,j)=>{const k=u.id+i+j;return`<div class="st" style="gap:6px;padding-bottom:12px"><p><b>${j+1}. ${T(q.e)}</b></p><p class="ans">${T(RC(k))||'<span class="mut">Corrigé indisponible.</span>'}</p><div class="row"><label for="n-${k}">Points sur ${nf(q.p)}</label><input class="pt" id="n-${k}" type="number" inputmode="decimal" min="0" max="${q.p}" step="0.25" data-g="${k}" data-u="${u.id}" value="${esc(r.gs[k])}"></div></div>`}).join('')}</section>`).join('')}</div></details>`).join('')}</div>`;
 const eleves=r=>`<section class="st"><h2>Importer les résultats d’un élève</h2><p>Colle le code envoyé par l’élève.</p>
  <textarea id="imp" aria-label="Code de résultats à importer" placeholder="DS2:…" style="min-height:90px"></textarea><div class="row"><button class="go" data-a="importer">Importer</button></div></section>
- <section class="st" style="gap:0"><h2 style="margin-bottom:8px">Élèves sur cet appareil</h2>${B.el.map((e,i)=>{const nd=TS.filter(t=>e.done[t.id]).length,ne=CH.filter(c=>score(e,c)!=null).length;
- return`<div class="el${i==B.cur?' cur':''}"><div><b>${esc(e.nom||'Élève sans nom')}</b>${i==B.cur?' <span class="tag A">Élève actif</span>':''}<br><span class="mut small">${nd} QCM sur ${TS.length} · ${ne} chapitres évalués</span></div><div class="row">${i==B.cur?'':`<button class="ghost" data-a="choisir" data-i="${i}">Ouvrir</button>`}<button class="ghost" data-a="ecode" data-i="${i}">Copier son code</button>${B.el.length>1?`<button class="ghost" data-a="suppr" data-i="${i}">Supprimer</button>`:''}</div></div>`}).join('')}
+ <section class="st" style="gap:0"><h2 style="margin-bottom:8px">Élèves sur cet appareil</h2>${B.el.map((e,i)=>{const nd=TSV(e).filter(t=>e.done[t.id]).length,ne=CH.filter(c=>score(e,c)!=null).length;
+ return`<div class="el${i==B.cur?' cur':''}"><div><b>${esc(e.nom||'Élève sans nom')}</b>${i==B.cur?' <span class="tag A">Élève actif</span>':''}<br><span class="mut small">${nd} QCM sur ${TSV(e).length} · ${ne} chapitres évalués</span></div><div class="row">${i==B.cur?'':`<button class="ghost" data-a="choisir" data-i="${i}">Ouvrir</button>`}<button class="ghost" data-a="ecode" data-i="${i}">Copier son code</button>${B.el.length>1?`<button class="ghost" data-a="suppr" data-i="${i}">Supprimer</button>`:''}</div></div>`}).join('')}
  <textarea id="tcode" readonly hidden aria-label="Code de l’élève"></textarea></section>
  <section class="st"><h2>Nouvel élève sur cet appareil</h2><div class="row"><input id="nvnom" maxlength="40" placeholder="Prénom" aria-label="Prénom du nouvel élève"><button class="go" data-a="ajout">Ajouter</button></div></section>`;
 
@@ -384,9 +390,9 @@ function planifier(r,nb){const S={},poids=id=>CH.filter(c=>c.pre.includes(id)).r
   for(const x of s){out.push([c,x]);if(++n%6==0&&(todo.size||x!=s.at(-1)))out.push([null,'Mini-évaluation sur les dernières séances'])}}
  if(out.length)out.push([null,'Composition complète, pour mesurer les progrès']);
  const w=[];out.forEach((x,i)=>{const k=Math.floor(i/nb);(w[k]??=[]).push(x)});return w}
-const plan=r=>{const w=planifier(r,B.nb),nt=CH.filter(c=>score(r,c)==null).length;
+const plan=r=>{const w=planifier(r,B.nb),cv=CHV(r),nt=cv.filter(c=>score(r,c)==null).length;
  return`<div class="row"><label for="nb">Séances par semaine</label><select id="nb">${[1,2,3,4,5,6].map(n=>`<option ${n==B.nb?'selected':''}>${n}</option>`).join('')}</select>${w.length?'<button class="ghost" data-a="cplan">Copier le programme</button>':''}</div>
- ${w.length?`<p>${pl(w.length,'semaine')} et ${w.flat().length} séances.</p>`:`<p class="note">${nt==CH.length?'Il faut au moins un test terminé.':'Aucun chapitre faible parmi ceux qui sont évalués.'}</p>`}${nt&&nt<CH.length?`<p class="note">${nt} chapitres ne sont pas encore évalués. Ils ne figurent pas dans ce programme.</p>`:''}
+ ${w.length?`<p>${pl(w.length,'semaine')} et ${w.flat().length} séances.</p>`:`<p class="note">${nt==cv.length?'Il faut au moins un test terminé.':'Aucun chapitre faible parmi ceux qui sont évalués.'}</p>`}${nt&&nt<cv.length?`<p class="note">${nt} chapitres ne sont pas encore évalués. Ils ne figurent pas dans ce programme.</p>`:''}
  <div>${w.map((s,i)=>`<div class="wk"><h3>Semaine ${i+1}</h3><ul>${s.map(([c,x])=>`<li>${c?`<b>${MA[c.m]} : ${T(c.t)}</b> (${NV[c.n]})<br>`:''}${x}</li>`).join('')}</ul></div>`).join('')}</div><textarea id="tplan" readonly hidden aria-label="Programme en texte"></textarea>`};
 
 const charge=src=>new Promise((ok,ko)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=ko;document.head.append(s)});
@@ -394,7 +400,7 @@ let libs=null;
 const chargerLibs=()=>libs??=(async()=>{if(!window.html2canvas)await charge('vendor/html2canvas.min.js');if(!window.jspdf)await charge('vendor/jspdf.umd.min.js')})().catch(e=>{libs=null;throw e});
 const NOTE={0:'Non acquis',.5:'Partiel',1:'Acquis'};
 const slug=s=>fold(s).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
-function blocsPdf(){const r=me(),ts=TS.filter(t=>fq=='tous'||fq==t.id),bl=[],v=mpdf=='vierge',corr=mpdf=='corr';
+function blocsPdf(){const r=me(),ts=TSV(r).filter(t=>fq=='tous'||fq==t.id),bl=[],v=mpdf=='vierge',corr=mpdf=='corr';
  const quoi=fq=='tous'?'Toutes les matières':nom(TS.find(t=>t.id==fq)),date=new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});
  const lignes=`<div class="pl">${'<i></i>'.repeat(6)}</div>`;
  bl.push(`<div class="pb p0"><h1>Questions de cours${corr?' : correction':''}</h1><p>${v?'Nom et prénom : …………………………………………… · ':r.nom?'<b>'+esc(r.nom)+'</b> · ':''}${quoi}${v?'':' · '+date}</p></div>`);
@@ -428,7 +434,7 @@ async function exportPdf(b){const bl=blocsPdf(),m=$('#pdfmsg');
 
 const VUES={accueil,tests,questions,sujets,cours,prof};
 let vue='';
-function draw(top){const h=location.hash.slice(1)||'accueil',i=h.indexOf('-'),a=i<0?h:h.slice(0,i),b=i<0?'':h.slice(i+1);
+function draw(top){chargeT();const h=location.hash.slice(1)||'accueil',i=h.indexOf('-'),a=i<0?h:h.slice(0,i),b=i<0?'':h.slice(i+1);
  const ouv=top?[]:[...app.querySelectorAll('details[open][id]')].map(d=>d.id);
  const f=document.activeElement?.id,y=scrollY;
  const lc=a=='lecon'||(a=='cours'&&b&&LEC[b]);
@@ -441,7 +447,7 @@ function draw(top){const h=location.hash.slice(1)||'accueil',i=h.indexOf('-'),a=
  const nav=a=='qcm'?'tests':a=='sujet'?'sujets':a=='lecon'?'cours':a;
  document.querySelectorAll('.top nav a').forEach(l=>l.hash.slice(1)==nav?l.setAttribute('aria-current','page'):l.removeAttribute('aria-current'));
  const tt=lc?plain(by[b]?.t||'Leçon'):{tests:'QCM',qcm:'QCM',questions:'Questions de cours',sujets:'Sujets',sujet:'Sujet',cours:'Cours',prof:'Espace prof'}[a];
- document.title=(tt?tt+' · ':'')+'Diagnostic Première S2';
+ document.title=(tt?tt+' · ':'')+'Renforcement';
  if(top){const d=!lc&&a=='cours'&&b&&document.getElementById('c-'+b);if(d){d.open=true;d.scrollIntoView()}else{scrollTo(0,0);app.focus({preventScroll:true})}}
  else{scrollTo(0,y);if(f){const e=document.getElementById(f);if(e&&e.tagName!='BUTTON')e.focus({preventScroll:true})}}
  tick()}
@@ -561,12 +567,11 @@ addEventListener('visibilitychange',()=>{if(document.visibilityState=='hidden'){
 ['paste','drop'].forEach(n=>app.addEventListener(n,e=>{if(e.target.matches?.('textarea[data-txt]')){e.preventDefault();toast('Le copier-coller est désactivé ici.')}}));
 app.addEventListener('beforeinput',e=>{if(e.target.matches?.('textarea[data-txt]')&&/^insertFrom/.test(e.inputType)){e.preventDefault();toast('Le copier-coller est désactivé ici.')}});
 
-const hot=window.claude?.hot;hot?.snapshot?.(()=>({B,pos,sec,fq,fc,cq}));
 const start=d=>{charger();if(d?.B?.el){B={...d.B,el:d.B.el.map(norm)};pos=d.pos||{};sec=d.sec||sec;fq=d.fq||fq;fc=d.fc||fc;cq=d.cq||''}coherent();if(nouvelleVisite())suivre('visite',appareil());draw(true);
  let j=null;try{j=API&&sessionStorage.getItem('diag-s2-jeton')}catch{}
  if(API&&inscrit(me())&&me().att&&!me().err)aEnvoyer(3000);
  if(j)appel({a:'liste',jeton:j,corr:1}).then(x=>{if(x.ok){JET=j;ouvrirDistant(x);if(vue=='prof')refresh()}else try{sessionStorage.removeItem('diag-s2-jeton')}catch{}})};
 addEventListener('pagehide',()=>{if(distant&&sale.size)synchro(true);
  else if(API&&!distant&&tEnv&&me().att&&!envoiEnCours){const r=me();appel({a:'envoi',appareil:DK,code:B.cc,nom:r.nom,classe:r.classe,data:{nom:r.nom,classe:r.classe,qcm:r.qcm,done:r.done,txt:r.txt,hist:r.hist,dev:r.dev,tr:r.tr},resume:resume(r)},true)}});
-hot?.ready?hot.ready(start):start(hot?.data);
+start();
 }
